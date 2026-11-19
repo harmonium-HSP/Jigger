@@ -1,0 +1,86 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { analyzeFile } from '../analysis.mjs';
+
+const headers = ['交易时间','交易类型','交易对方','商品','收/支','金额(元)','支付方式','当前状态','交易单号','商户单号','备注'];
+const coverage = ['4399游戏','4399游戏支付','四三九九网络股份有限公司'];
+const categories = ['游戏充值','卡牌盲盒','直播打赏','二手交易'];
+const empty = '这份对账文件里没有发现疑似支出。规则没覆盖到的消费不会出现在清单里。';
+const row = (fields = {}) => headers.map(key => ({交易时间:'2026-01-02 12:00:00',交易类型:'商户消费',交易对方:'便利店',商品:'饮料','收/支':'支出','金额(元)':'12.34',支付方式:'零钱',当前状态:'支付成功',交易单号:'000123456789012345678',商户单号:'000002',备注:'/',...fields})[key]);
+const csv = (rows, name = '对账.csv') => new File(['\uFEFF',rows.map(r => r.map(v => `"${String(v).replaceAll('"','""')}"`).join(',')).join('\r\n')], name);
+
+test('reads account metadata and keeps everyday expenses outside evidence', async () => {
+  const examples = ['校园卡充值','腾讯视频','美团','闲鱼上的自行车','护肤品','4399','充值','腾讯'];
+  const result = await analyzeFile(csv([['微信昵称：[合成账户]'],['起始时间：[2026-01-01 00:00:00] 终止时间：[2026-01-31 23:59:59]'], headers,...examples.map(商品 => row({商品,'金额(元)':'6',交易时间:'2026-01-01 22:00:00'}))]));
+  assert.equal(result.ok,true);
+  assert.equal(result.nickname,'合成账户');
+  assert.equal(result.hasAccount,true);
+  assert.match(result.period,/2026-01-01.*2026-01-31/);
+  assert.equal(result.message,empty);
+  assert.deepEqual(result.groups.flatMap(g => g.rows),[]);
+  assert.deepEqual(result.coverage,coverage);
+});
+
+// Positive examples: https://u.4399.com/appeal/course.html and https://my.4399.com/help/article-view-id-6086
+// All amounts, account details and transaction identifiers are synthetic.
+test('XLSX evidence preserves source fields, transfer scope, overlapping names and refunds', async () => {
+  const {utils,write} = await import('../vendor/xlsx.mjs');
+  const rows = [headers,
+    row({交易类型:'转账',交易对方:'朋友',备注:'《4399 游 戏支付》',商户单号:'/',交易时间:'2026-01-02 11:00:00'}),
+    row({交易类型:'扫二维码付款',商品:'四三九九网络股份有限公司',当前状态:'已部分退款', '金额(元)':'￥1,234.50'}),
+    row({交易对方:'4399游戏',当前状态:'已退还',支付方式:'银行卡'}),
+    row({交易对方:'4399游戏',当前状态:'已退款','收/支':'收入'}),
+    row({交易类型:'扫二维码付款',备注:'4399游戏'}), row({交易对方:'4399',商品:'游戏'}),
+    ...['微信红包（单发）','充值','零钱提现','零钱通转入','理财通','信用卡还款'].map(交易类型 => row({交易类型,商品:'4399游戏'}))];
+  const wb = utils.book_new();
+  utils.book_append_sheet(wb,utils.aoa_to_sheet(rows),'账单');
+  const result = await analyzeFile(new File([write(wb,{type:'array',bookType:'xlsx'})],'账单.xlsx'));
+  assert.equal(result.ok,true);
+  assert.equal(result.hasAccount,false);
+  assert.deepEqual(result.groups[0].rows,[{交易时间:'2026-01-02 11:00:00',交易类型:'个人转账',交易对方:'朋友',商品:'饮料',金额:12.34,支付方式:'零钱',当前状态:'支付成功',交易单号:'000123456789012345678',商户单号:'',品类:'游戏充值',判断:'待核对',加重标记:[],对上的词:['4399游戏','4399游戏支付']}]);
+  assert.deepEqual(result.total,{count:0,amount:0});
+  assert.deepEqual(result.refunds.map(r => [r.判断,r.金额,...r.对上的词]),[['已退款',1234.5,'四三九九网络股份有限公司'],['已退款',12.34,'4399游戏']]);
+});
+
+test('flags both neighbors at ten minutes, sorts by judgment then time, sums only high suspicion', async () => {
+  const times = ['05:59:59','12:00:00','12:10:00','12:20:00','12:30:01','21:59:59','22:00:00'];
+  const dates = times.map(t => `2026-01-${t === '22:00:00' ? '03' : '02'} ${t}`);
+  const result = await analyzeFile(csv([headers,...dates.map(交易时间 => row({交易时间,商品:'4399游戏',支付方式:'零钱通'}))]));
+  const group = result.groups[0];
+  assert.deepEqual(result.total,{count:5,amount:61.70});
+  assert.deepEqual([group.count,group.amount],[5,61.7]);
+  assert.deepEqual(group.rows.map(r => [r.交易时间,r.判断,...r.加重标记]),[
+    [dates[6],'高度疑似','深夜支出'],[dates[3],'高度疑似','短时连扣'],[dates[2],'高度疑似','短时连扣'],[dates[1],'高度疑似','短时连扣'],[dates[0],'高度疑似','深夜支出'],[dates[5],'待核对'],[dates[4],'待核对']]);
+});
+
+test('recognizes only exact standard tiers, with cent-accurate totals and independent files', async () => {
+  const amounts = ['¥6.00','30','68','128','328','648','9.9','19.90','49.9','6.01','￥1,648.00'];
+  const detailed = csv([headers,...amounts.map((a,i) => row({交易时间:`2026-01-${String(i+1).padStart(2,'0')} 09:00:00`,交易对方:'4399游戏','金额(元)':a}))]);
+  const [result, other] = await Promise.all([analyzeFile(detailed),analyzeFile(csv([headers]))]);
+  assert.deepEqual(result.total,{count:9,amount:1287.7});
+  assert.deepEqual(result.groups[0].rows.map(r => r.加重标记),[...Array.from({length:9},() => ['标准档位']),[],[]]);
+  assert.deepEqual(other.total,{count:0,amount:0});
+});
+
+test('reads spreadsheet date cells as statement wall time, independently of cell display format', async () => {
+  const {utils,write} = await import('../vendor/xlsx.mjs');
+  const sheet = utils.aoa_to_sheet([headers,row({交易时间:46024.9375,商品:'4399游戏'})]);
+  sheet.A2.z = 'yyyy/m/d h:mm AM/PM';
+  const wb = utils.book_new();
+  utils.book_append_sheet(wb,sheet,'账单');
+  const result = await analyzeFile(new File([write(wb,{type:'array',bookType:'xlsx'})],'账单.xlsx'));
+  assert.equal(result.groups[0].rows[0].交易时间,'2026-01-02 22:30:00');
+  assert.deepEqual(result.groups[0].rows[0].加重标记,['深夜支出']);
+});
+
+test('rejects unsupported or unrecognizable files without evidence', async () => {
+  for (const file of [null,csv([headers],'证明.pdf'),csv([headers.slice(0,-1),row()]),new File(['not a workbook'],'假.xlsx')]) {
+    const result = await analyzeFile(file);
+    assert.equal(result.ok,false);
+    assert.match(result.message,/可识别的个人对账文件/);
+    assert.deepEqual(result.total,{count:0,amount:0});
+    assert.deepEqual(result.coverage,coverage);
+    assert.deepEqual(result.refunds,[]);
+    assert.deepEqual(result.groups,categories.map(name => ({name,count:0,amount:0,rows:[]})));
+  }
+});
