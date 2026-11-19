@@ -73,6 +73,61 @@ test('reads spreadsheet date cells as statement wall time, independently of cell
   assert.deepEqual(result.groups[0].rows[0].加重标记,['深夜支出']);
 });
 
+test('uses exact numeric XLSX amount despite rounded display', async () => {
+  const {utils,write} = await import('../vendor/xlsx.mjs');
+  const sheet = utils.aoa_to_sheet([headers,row({商品:'4399游戏','金额(元)':6.01})]);
+  sheet.F2.z = '0';
+  const wb = utils.book_new();
+  utils.book_append_sheet(wb,sheet,'对账');
+  const result = await analyzeFile(new File([write(wb,{type:'array',bookType:'xlsx'})],'对账.xlsx'));
+  assert.equal(result.groups[0].rows[0].金额,6.01);
+  assert.deepEqual(result.groups[0].rows[0].加重标记,[]);
+  assert.deepEqual(result.total,{count:0,amount:0});
+});
+
+test('blank nickname never consumes the next metadata line', async () => {
+  const result = await analyzeFile(csv([['微信昵称：'],['起始时间：[2026-01-01] 终止时间：[2026-01-02]'],headers]));
+  assert.equal(result.ok,true);
+  assert.equal(result.nickname,'');
+  assert.equal(result.hasAccount,false);
+  assert.match(result.period,/2026-01-01.*2026-01-02/);
+});
+
+test('refunds participate in the ten-minute window but not category or overall totals', async () => {
+  const result = await analyzeFile(csv([headers,row({商品:'4399游戏'}),row({商品:'4399游戏',当前状态:'已退款',交易时间:'2026-01-02 12:10:00','金额(元)':'45'})]));
+  const group = result.groups[0];
+  assert.deepEqual(group.rows.map(r => [r.判断,...r.加重标记]),[['高度疑似','短时连扣']]);
+  assert.deepEqual(result.refunds.map(r => [r.判断,r.金额,...r.加重标记]),[['已退款',45,'短时连扣']]);
+  assert.deepEqual([group.count,group.amount],[1,12.34]);
+  assert.deepEqual(result.total,{count:1,amount:12.34});
+});
+
+test('a matched malformed amount rejects the whole statement rather than hiding a row', async () => {
+  for (const 当前状态 of ['支付成功','已部分退款']) {
+    const result = await analyzeFile(csv([headers,row({商品:'4399游戏','金额(元)':'6'}),row({商品:'4399游戏','金额(元)':'不详',当前状态})]));
+    assert.equal(result.ok,false);
+    assert.match(result.message,/金额/);
+    assert.deepEqual(result.total,{count:0,amount:0});
+    assert.deepEqual(result.groups.flatMap(g => g.rows),[]);
+    assert.deepEqual(result.refunds,[]);
+  }
+  assert.equal((await analyzeFile(csv([headers,row({'金额(元)':'不详'})]))).ok,true);
+});
+
+test('rejects files above 32 MiB before reading, but accepts the exact limit', async () => {
+  const source = csv([headers]);
+  let reads = 0;
+  const sized = size => ({name:source.name,size,arrayBuffer() { reads++; return source.arrayBuffer(); }});
+  const limit = 32*1024*1024;
+  const rejected = await analyzeFile(sized(limit+1));
+  assert.equal(reads,0);
+  assert.equal(rejected.ok,false);
+  assert.match(rejected.message,/32\s*MiB/i);
+  assert.deepEqual(rejected.total,{count:0,amount:0});
+  assert.equal((await analyzeFile(sized(limit))).ok,true);
+  assert.equal(reads,1);
+});
+
 test('rejects unsupported or unrecognizable files without evidence', async () => {
   for (const file of [null,csv([headers],'证明.pdf'),csv([headers.slice(0,-1),row()]),new File(['not a workbook'],'假.xlsx')]) {
     const result = await analyzeFile(file);

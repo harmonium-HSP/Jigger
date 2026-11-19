@@ -18,7 +18,7 @@ function content(bytes, extension) {
 
 function metadata(rows) {
   const text = rows.map(r => r.map(clean).join(' ')).join('\n');
-  const nickname = clean(text.match(/微信昵称\s*[:：]\s*(?:\[([^\]\n]*)\]|【([^】\n]*)】|([^\n]*))/)?.slice(1).find(Boolean));
+  const nickname = clean(text.match(/微信昵称[^\S\r\n]*[:：][^\S\r\n]*(?:\[([^\]\n]*)\]|【([^】\n]*)】|([^\n]*))/)?.slice(1).find(Boolean));
   const date = '(\\d{4}[-/]\\d{1,2}[-/]\\d{1,2}(?: \\d{1,2}:\\d{2}:\\d{2})?)';
   const start = text.match(new RegExp('起始时间\\s*[:：]\\s*[【\\[]?'+date))?.[1];
   const end = text.match(new RegExp('终止时间\\s*[:：]\\s*[【\\[]?'+date))?.[1];
@@ -40,10 +40,16 @@ export async function readStatement(file) {
     const headers = rows[index].map(normalizeHeader);
     const columns = required.map(key => headers.indexOf(key));
     const records = rows.slice(index+1).map((row,offset) => {
-      const cell = sheet[index+1+offset]?.[columns[0]];
-      const date1904 = Boolean(workbook.Workbook?.WBProps?.date1904);
-      return Object.fromEntries(required.map((key,i) => [key, i === 0 && cell?.t === 'n'
-        ? SSF.format('yyyy-mm-dd hh:mm:ss',cell.v,{date1904}) : clean(row[columns[i]])]));
+      const cells = sheet[index+1+offset];
+      return Object.fromEntries(required.map((key,i) => {
+        const cell = cells[columns[i]];
+        if (cell?.t === 'n' && key === '金额(元)') return [key,String(cell.v)];
+        if (cell?.t === 'n' && key === '交易时间') {
+          const date1904 = Boolean(workbook.Workbook?.WBProps?.date1904);
+          return [key,SSF.format('yyyy-mm-dd hh:mm:ss',cell.v,{date1904})];
+        }
+        return [key,clean(row[columns[i]])];
+      }));
     });
     return {...metadata(rows.slice(0,index)),records};
   }

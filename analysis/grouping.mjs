@@ -16,16 +16,22 @@ const sortTime = value => Number.isFinite(value) ? value : -Infinity;
 const newest = (a,b) => sortTime(b.time) - sortTime(a.time);
 const isHigh = row => row.判断 === '高度疑似';
 
-export function summarize(name, candidates) {
-  const timeline = candidates.filter(r => r.品类 === name && r.判断 !== '已退款')
+export function markCategory(name, candidates) {
+  const timeline = candidates.filter(r => r.品类 === name)
     .map(row => ({row,time:clock(row.交易时间)})).sort(newest);
-  const rows = timeline.map(({row,time},index) => {
+  return timeline.map(({row,time},index) => {
     const near = [timeline[index-1],timeline[index+1]].some(n => n && Math.abs(time-n.time) <= windowMs);
     const hour = new Date(time).getUTCHours();
     const flags = [...(near ? ['短时连扣'] : []),...(hour >= 22 || hour < 6 ? ['深夜支出'] : []),
       ...(standardAmounts.has(row.金额) ? ['标准档位'] : [])];
-    return {...row,判断:flags.length ? '高度疑似' : '待核对',加重标记:flags};
-  }).sort((a,b) => Number(isHigh(b))-Number(isHigh(a)));
+    const judgment = row.判断 === '已退款' ? '已退款' : flags.length ? '高度疑似' : '待核对';
+    return {...row,判断:judgment,加重标记:flags};
+  });
+}
+
+export function summarize(name, marked) {
+  const rows = marked.filter(row => row.品类 === name && row.判断 !== '已退款')
+    .sort((a,b) => Number(isHigh(b))-Number(isHigh(a)));
   const high = rows.filter(isHigh);
   return {name,count:high.length,amount:high.reduce((sum,row) => sum+Math.round(row.金额*100),0)/100,rows};
 }
