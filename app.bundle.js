@@ -31789,8 +31789,32 @@
   }
 
   // analysis/evidence.mjs
-  var coverage = ["4399\u6E38\u620F", "4399\u6E38\u620F\u652F\u4ED8", "\u56DB\u4E09\u4E5D\u4E5D\u7F51\u7EDC\u80A1\u4EFD\u6709\u9650\u516C\u53F8", "miHoYo Games", "\u7C73\u54C8\u6E38"];
+  var coverage = [
+    { \u8BCD: "4399\u6E38\u620F", \u54C1\u7C7B: "\u6E38\u620F\u5145\u503C", \u7C7B\u578B: "\u53EF\u5355\u7528\u8BCD" },
+    // https://u.4399.com/appeal/course.html
+    { \u8BCD: "4399\u6E38\u620F\u652F\u4ED8", \u54C1\u7C7B: "\u6E38\u620F\u5145\u503C", \u7C7B\u578B: "\u53EF\u5355\u7528\u8BCD" },
+    // https://my.4399.com/help/article-view-id-6086
+    { \u8BCD: "\u56DB\u4E09\u4E5D\u4E5D\u7F51\u7EDC\u80A1\u4EFD\u6709\u9650\u516C\u53F8", \u54C1\u7C7B: "\u6E38\u620F\u5145\u503C", \u7C7B\u578B: "\u53EF\u5355\u7528\u8BCD" },
+    // 同上
+    { \u8BCD: "miHoYo Games", \u54C1\u7C7B: "\u6E38\u620F\u5145\u503C", \u7C7B\u578B: "\u53EF\u5355\u7528\u8BCD" },
+    // xlsx_test/脱敏_支付记录.xlsx
+    { \u8BCD: "\u7C73\u54C8\u6E38", \u54C1\u7C7B: "\u6E38\u620F\u5145\u503C", \u7C7B\u578B: "\u53EF\u5355\u7528\u8BCD" },
+    // 同上
+    { \u8BCD: "\u676D\u5DDE\u7F51\u6613\u96F7\u706B\u79D1\u6280\u6709\u9650\u516C\u53F8", \u54C1\u7C7B: "\u6E38\u620F\u5145\u503C", \u7C7B\u578B: "\u53EF\u5355\u7528\u8BCD" },
+    // 待账单复核：https://www.thepaper.cn/newsdetail_forward_19711993
+    { \u8BCD: "\u4E0A\u6D77\u53E0\u7EB8\u4E92\u5A31\u7F51\u7EDC\u79D1\u6280\u6709\u9650\u516C\u53F8", \u54C1\u7C7B: "\u6E38\u620F\u5145\u503C", \u7C7B\u578B: "\u53EF\u5355\u7528\u8BCD" },
+    // 待账单复核：http://finance.ce.cn/stock/gsgdbd/202605/t20260512_2961239.shtml
+    // 同一主体也承接腾讯视频会员，必须和游戏业务词出现在同一行才算命中。
+    // 待账单复核：https://hb.dzwww.com/p/5226578.html 与 https://m.xfb315.com/tousu/101444358
+    { \u8BCD: "\u6DF1\u5733\u5E02\u817E\u8BAF\u8BA1\u7B97\u673A\u7CFB\u7EDF\u6709\u9650\u516C\u53F8", \u54C1\u7C7B: "\u6E38\u620F\u5145\u503C", \u7C7B\u578B: "\u987B\u914D\u5BF9\u8BCD", \u914D\u5BF9: ["\u70B9\u5238", "\u6E38\u620F", "\u94BB\u77F3", "\u76AE\u80A4", "\u6218\u4EE4"] }
+  ];
   var normalize = (text) => text.replace(/[《》\s]/gu, "").toLowerCase();
+  function inspect(entry, fields, goods) {
+    if (!fields.some((text) => text.includes(normalize(entry.\u8BCD)))) return null;
+    if (entry.\u7C7B\u578B !== "\u987B\u914D\u5BF9\u8BCD") return { entry, pair: null, confirmed: true };
+    const pair = (entry.\u914D\u5BF9 ?? []).find((word) => goods.includes(normalize(word)));
+    return { entry, pair, confirmed: Boolean(pair) };
+  }
   function amountInYuan(text) {
     const value = text.replace(/^[￥¥]\s*/u, "");
     if (!/^(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d{1,2})?$/.test(value)) return null;
@@ -31804,9 +31828,29 @@
     if (record["\u6536/\u652F"] !== "\u652F\u51FA" || /红包|提现|零钱通|理财通|信用卡还款|^(?:零钱)?充值$/.test(\u4EA4\u6613\u7C7B\u578B)) return [];
     const transfer = \u4EA4\u6613\u7C7B\u578B === "\u8F6C\u8D26" || \u4EA4\u6613\u7C7B\u578B === "\u4E2A\u4EBA\u8F6C\u8D26";
     const fields = (transfer ? [\u4EA4\u6613\u5BF9\u65B9, \u5546\u54C1, \u5907\u6CE8] : [\u4EA4\u6613\u5BF9\u65B9, \u5546\u54C1]).map(normalize);
-    const words = coverage.filter((word) => fields.some((text) => text.includes(normalize(word))));
-    if (!words.length) return [];
+    const goods = normalize(\u5546\u54C1);
+    const hits = coverage.map((entry) => inspect(entry, fields, goods)).filter(Boolean);
+    const confirmed = hits.filter((hit) => hit.confirmed);
     const \u91D1\u989D = amountInYuan(record["\u91D1\u989D(\u5143)"]);
+    if (!confirmed.length) {
+      const pending = hits.find((hit) => !hit.confirmed && hit.entry.\u7C7B\u578B === "\u987B\u914D\u5BF9\u8BCD");
+      if (!pending || /退款|退还/.test(\u5F53\u524D\u72B6\u6001)) return [];
+      return [{
+        \u4EA4\u6613\u65F6\u95F4,
+        \u4EA4\u6613\u7C7B\u578B: transfer ? "\u4E2A\u4EBA\u8F6C\u8D26" : \u4EA4\u6613\u7C7B\u578B,
+        \u4EA4\u6613\u5BF9\u65B9,
+        \u5546\u54C1,
+        \u91D1\u989D,
+        \u652F\u4ED8\u65B9\u5F0F,
+        \u5F53\u524D\u72B6\u6001,
+        \u4EA4\u6613\u5355\u53F7,
+        \u54C1\u7C7B: pending.entry.\u54C1\u7C7B,
+        \u5BF9\u4E0A\u7684\u8BCD: [pending.entry.\u8BCD],
+        \u672A\u786E\u8BA4: true
+      }];
+    }
+    const \u54C1\u7C7B = confirmed[0].entry.\u54C1\u7C7B;
+    const words = confirmed.flatMap((hit) => hit.pair ? [hit.entry.\u8BCD, hit.pair] : [hit.entry.\u8BCD]);
     if (\u91D1\u989D === null) throw new InvalidAmount("\u6709\u54C1\u7C7B\u547D\u4E2D\u7684\u652F\u51FA\u91D1\u989D\u65E0\u6CD5\u8BC6\u522B\uFF0C\u672A\u751F\u6210\u8BC1\u636E\u6E05\u5355\u3002\u8BF7\u6838\u5BF9\u539F\u59CB\u6587\u4EF6\u540E\u518D\u8BD5\u3002");
     return [{
       \u4EA4\u6613\u65F6\u95F4,
@@ -31818,7 +31862,7 @@
       \u5F53\u524D\u72B6\u6001,
       \u4EA4\u6613\u5355\u53F7,
       \u5546\u6237\u5355\u53F7: \u5546\u6237\u5355\u53F7 === "/" ? "" : \u5546\u6237\u5355\u53F7,
-      \u54C1\u7C7B: "\u6E38\u620F\u5145\u503C",
+      \u54C1\u7C7B,
       \u5224\u65AD: /退款|退还/.test(\u5F53\u524D\u72B6\u6001) ? "\u5DF2\u9000\u6B3E" : "\u5F85\u6838\u5BF9",
       \u52A0\u91CD\u6807\u8BB0: [],
       \u5BF9\u4E0A\u7684\u8BCD: words
@@ -31840,6 +31884,7 @@
       coverage: [...coverage],
       total: { count: 0, amount: 0 },
       refunds: [],
+      unclear: [],
       groups: names.map((name) => ({ name, count: 0, amount: 0, rows: [] }))
     };
     if (file?.size > maxFileMiB * 1024 * 1024) {
@@ -31853,18 +31898,21 @@
     }
     if (!statement) return base;
     const { source, nickname, period, hasAccount } = statement;
-    let candidates;
+    let found;
     try {
-      candidates = statement.records.flatMap(evidence);
+      found = statement.records.flatMap(evidence);
     } catch (error) {
       if (error instanceof InvalidAmount) return { ...base, message: error.message };
       throw error;
     }
+    const candidates = found.filter((row) => !row.\u672A\u786E\u8BA4);
+    const unclear = found.filter((row) => row.\u672A\u786E\u8BA4);
     const rows = names.flatMap((name) => markCategory(name, candidates));
     const refunds = refundRows(rows);
     const groups = names.map((name) => summarize(name, rows));
     const total = { count: groups.reduce((sum, g) => sum + g.count, 0), amount: groups.reduce((sum, g) => sum + Math.round(g.amount * 100), 0) / 100 };
-    return { ...base, ok: true, message: rows.length ? "" : emptyMessage, source, nickname, period, hasAccount, groups, refunds, total };
+    const message = rows.length ? "" : unclear.length ? `\u6CA1\u6709\u786E\u8BA4\u7684\u7591\u4F3C\u652F\u51FA\uFF1B\u53E6\u6709 ${unclear.length} \u7B14\u672A\u786E\u8BA4\u3002` : emptyMessage;
+    return { ...base, ok: true, message, source, nickname, period, hasAccount, groups, refunds, total, unclear };
   }
 
   // results.mjs
@@ -31951,6 +31999,39 @@
     section.append(wrap);
     return section;
   }
+  function unclearSection(rows) {
+    const section = node("section", void 0, "evidence-group unclear");
+    const details = node("details");
+    const summary = node("summary");
+    const toggle = node("span", void 0, "toggle");
+    toggle.setAttribute("aria-hidden", "true");
+    summary.append(node("h3", `\u67E5\u770B\u672A\u786E\u8BA4\u660E\u7EC6\uFF08${rows.length} \u7B14\uFF09`), toggle);
+    details.append(
+      summary,
+      node("p", "\u8FD9\u4E9B\u652F\u51FA\u7531\u5DF2\u77E5\u517C\u8425\u4E3B\u4F53\u6536\u53D6\uFF0C\u5546\u54C1\u91CC\u6CA1\u6709\u5BF9\u4E0A\u6E38\u6E38\u620F\u4E1A\u52A1\u7684\u8BCD\u3002\u5B83\u4EEC\u4E0D\u8BA1\u5165\u9AD8\u5EA6\u7591\u4F3C\uFF0C\u4E5F\u4E0D\u5728\u8BC1\u636E\u6E05\u5355\u91CC\u3002", "note")
+    );
+    const wrap = node("div", void 0, "table-scroll");
+    wrap.tabIndex = 0;
+    wrap.setAttribute("role", "region");
+    wrap.setAttribute("aria-label", "\u672A\u786E\u8BA4\u660E\u7EC6\uFF0C\u53EF\u6A2A\u5411\u6EDA\u52A8");
+    const labels = ["\u4EA4\u6613\u65F6\u95F4", "\u4EA4\u6613\u5BF9\u65B9", "\u5546\u54C1", "\u91D1\u989D", "\u5F53\u524D\u72B6\u6001"];
+    const table = node("table");
+    const header = table.createTHead().insertRow();
+    labels.forEach((label) => {
+      const th = node("th", label);
+      th.scope = "col";
+      header.append(th);
+    });
+    const body = table.createTBody();
+    rows.forEach((row) => {
+      const tr = body.insertRow();
+      [row.\u4EA4\u6613\u65F6\u95F4, row.\u4EA4\u6613\u5BF9\u65B9, row.\u5546\u54C1, row.\u91D1\u989D === null ? "\u2014" : money(row.\u91D1\u989D), row.\u5F53\u524D\u72B6\u6001].forEach((value) => tr.append(node("td", value)));
+    });
+    wrap.append(table);
+    details.append(wrap);
+    section.append(details);
+    return section;
+  }
   function renderResult(root, result) {
     const account = node("section", void 0, "account");
     account.append(node("h2", "\u5728\u67E5\u8D26\u6237"), node("p", `\u8D26\u5355\u6765\u6E90\uFF1A${result.source}`));
@@ -31958,8 +32039,18 @@
     account.append(node("p", result.period || "\u6CA1\u6709\u8BFB\u5230\u8D26\u5355\u8D77\u6B62\u65F6\u95F4"));
     const totals = node("section", void 0, "totals");
     totals.append(node("h2", "\u9AD8\u5EA6\u7591\u4F3C\u6C47\u603B"), node("strong", `${result.total.count} \u7B14 \xB7 ${money(result.total.amount)} \u5143`), node("p", "\u5F85\u6838\u5BF9\u548C\u5DF2\u9000\u6B3E\u4E0D\u8BA1\u5165\u6C47\u603B\u3002\u7591\u4F3C\u652F\u51FA\u4E0D\u8868\u793A\u672A\u7ECF\u540C\u610F\u3002"));
+    const unclear = result.unclear ?? [];
+    if (unclear.length) totals.append(node("p", `\u53E6\u6709 ${unclear.length} \u7B14\u672A\u786E\u8BA4\uFF0C\u4E0D\u8BA1\u5165\u6C47\u603B\u3002`));
     const rows = [...result.groups.flatMap((g) => g.rows), ...result.refunds];
-    root.replaceChildren(account, totals, node("h2", "\u8BC1\u636E\u6E05\u5355"), rows.length ? exportActions(rows) : node("p", result.message, "empty"), ...result.groups.map((g) => groupSection(g)), groupSection({ name: "\u5DF2\u9000\u6B3E", rows: result.refunds }, true));
+    root.replaceChildren(
+      account,
+      totals,
+      ...unclear.length ? [unclearSection(unclear)] : [],
+      node("h2", "\u8BC1\u636E\u6E05\u5355"),
+      rows.length ? exportActions(rows) : node("p", result.message, "empty"),
+      ...result.groups.map((g) => groupSection(g)),
+      groupSection({ name: "\u5DF2\u9000\u6B3E", rows: result.refunds }, true)
+    );
   }
 
   // app.mjs
@@ -31969,7 +32060,29 @@
   var guide = byId("guide");
   var results = byId("results");
   var status = byId("status");
+  var coverageList = byId("coverage-list");
   var latest = 0;
+  function renderCoverage(entries) {
+    const groups = /* @__PURE__ */ new Map();
+    for (const entry of entries) {
+      if (!groups.has(entry.\u54C1\u7C7B)) groups.set(entry.\u54C1\u7C7B, []);
+      groups.get(entry.\u54C1\u7C7B).push(entry.\u8BCD);
+    }
+    coverageList.replaceChildren(...[...groups].flatMap(([name, words]) => {
+      const title = document.createElement("p");
+      title.className = "category";
+      title.textContent = name;
+      const list = document.createElement("ul");
+      list.className = "terms";
+      list.append(...words.map((word) => {
+        const item = document.createElement("li");
+        item.textContent = word;
+        return item;
+      }));
+      return [title, list];
+    }));
+  }
+  renderCoverage(coverage);
   async function selectFiles(files) {
     if (!files.length) return;
     const request = ++latest;
@@ -31987,12 +32100,7 @@
         return;
       }
       guide.open = false;
-      const terms = document.querySelector(".terms");
-      terms.replaceChildren(...result.coverage.map((term) => {
-        const item = document.createElement("li");
-        item.textContent = term;
-        return item;
-      }));
+      renderCoverage(result.coverage);
       renderResult(results, result);
       status.textContent = result.message ? "\u5206\u6790\u5B8C\u6210\uFF0C\u6CA1\u6709\u7B5B\u51FA\u7591\u4F3C\u652F\u51FA\u3002" : "\u5206\u6790\u5B8C\u6210\uFF0C\u5DF2\u751F\u6210\u672C\u6B21\u8BC1\u636E\u6E05\u5355\u3002";
       results.tabIndex = -1;
