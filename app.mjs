@@ -11,25 +11,39 @@ const status = byId('status');
 const coverageList = byId('coverage-list');
 let latest = 0;
 
-// 按品类分组渲染名单；数据来自 evidence.mjs，页面不再手写一份。
+// 名单按品类分组，组内再按厂商收起；短集团名只做分组标题，不参与匹配。
 function renderCoverage(entries) {
-  const groups = new Map();
+  const element = (tag, text, className) => {
+    const node = document.createElement(tag);
+    if (text !== undefined) node.textContent = text;
+    if (className) node.className = className;
+    return node;
+  };
+  const categories = new Map();
   for (const entry of entries) {
-    if (!groups.has(entry.品类)) groups.set(entry.品类, []);
-    groups.get(entry.品类).push(entry.词);
+    if (!categories.has(entry.品类)) categories.set(entry.品类, new Map());
+    const groups = categories.get(entry.品类);
+    if (!groups.has(entry.分组)) groups.set(entry.分组, []);
+    groups.get(entry.分组).push(entry);
   }
-  coverageList.replaceChildren(...[...groups].flatMap(([name, words]) => {
-    const title = document.createElement('p');
-    title.className = 'category';
-    title.textContent = name;
-    const list = document.createElement('ul');
-    list.className = 'terms';
-    list.append(...words.map(word => {
-      const item = document.createElement('li');
-      item.textContent = word;
-      return item;
-    }));
-    return [title, list];
+  coverageList.replaceChildren(...[...categories].flatMap(([name, groups]) => {
+    const title = element('p', name, 'category');
+    const vendors = [...groups].map(([label, items]) => {
+      const details = element('details', undefined, 'vendor');
+      const summary = element('summary');
+      const toggle = element('span', undefined, 'toggle');
+      toggle.setAttribute('aria-hidden', 'true');
+      summary.append(element('span', label, 'group-name'), element('span', `${items.length} 个`, 'count'), toggle);
+      const list = element('ul', undefined, 'terms');
+      list.append(...items.map(entry => {
+        const item = element('li', entry.词);
+        if (entry.类型 === '须配对词') item.append(element('small', '需配对', 'pair-tag'));
+        return item;
+      }));
+      details.append(summary, list);
+      return details;
+    });
+    return [title, ...vendors];
   }));
 }
 

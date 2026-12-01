@@ -26,8 +26,20 @@ test('coverage is the single source and declares category and match type', () =>
   for (const entry of coverage) {
     assert.ok(categories.includes(entry.品类));
     assert.ok(['可单用词','须配对词'].includes(entry.类型));
+    assert.ok(entry.分组);
     if (entry.类型 === '须配对词') assert.ok(entry.配对?.length > 0);
   }
+  for (const short of ['腾讯','网易','心动','库洛','鹰角','莉莉丝']) {
+    assert.equal(coverage.some(entry => entry.词 === short),false,`${short} 只能当分组，不能参与匹配`);
+  }
+});
+
+test('matches full-width and half-width variants of a legal name', async () => {
+  const result = await analyzeFile(csv([headers,row({交易对方:'易玩(上海)网络科技有限公司',商品:'内购礼包','金额(元)':'6'})]));
+  const hit = result.groups[0].rows[0];
+  assert.equal(hit.交易对方,'易玩(上海)网络科技有限公司');
+  assert.deepEqual(hit.对上的词,['易玩（上海）网络科技有限公司']);
+  assert.deepEqual(result.total,{count:1,amount:6});
 });
 
 test('pairs the Tencent entity with a game word and keeps Tencent Video out', async () => {

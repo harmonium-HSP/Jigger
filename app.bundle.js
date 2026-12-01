@@ -31790,25 +31790,46 @@
 
   // analysis/evidence.mjs
   var coverage = [
-    { \u8BCD: "4399\u6E38\u620F", \u54C1\u7C7B: "\u6E38\u620F\u5145\u503C", \u7C7B\u578B: "\u53EF\u5355\u7528\u8BCD" },
+    { \u8BCD: "4399\u6E38\u620F", \u54C1\u7C7B: "\u6E38\u620F\u5145\u503C", \u7C7B\u578B: "\u53EF\u5355\u7528\u8BCD", \u5206\u7EC4: "4399" },
     // https://u.4399.com/appeal/course.html
-    { \u8BCD: "4399\u6E38\u620F\u652F\u4ED8", \u54C1\u7C7B: "\u6E38\u620F\u5145\u503C", \u7C7B\u578B: "\u53EF\u5355\u7528\u8BCD" },
+    { \u8BCD: "4399\u6E38\u620F\u652F\u4ED8", \u54C1\u7C7B: "\u6E38\u620F\u5145\u503C", \u7C7B\u578B: "\u53EF\u5355\u7528\u8BCD", \u5206\u7EC4: "4399" },
     // https://my.4399.com/help/article-view-id-6086
-    { \u8BCD: "\u56DB\u4E09\u4E5D\u4E5D\u7F51\u7EDC\u80A1\u4EFD\u6709\u9650\u516C\u53F8", \u54C1\u7C7B: "\u6E38\u620F\u5145\u503C", \u7C7B\u578B: "\u53EF\u5355\u7528\u8BCD" },
+    { \u8BCD: "\u56DB\u4E09\u4E5D\u4E5D\u7F51\u7EDC\u80A1\u4EFD\u6709\u9650\u516C\u53F8", \u54C1\u7C7B: "\u6E38\u620F\u5145\u503C", \u7C7B\u578B: "\u53EF\u5355\u7528\u8BCD", \u5206\u7EC4: "4399" },
     // 同上
-    { \u8BCD: "miHoYo Games", \u54C1\u7C7B: "\u6E38\u620F\u5145\u503C", \u7C7B\u578B: "\u53EF\u5355\u7528\u8BCD" },
+    { \u8BCD: "miHoYo Games", \u54C1\u7C7B: "\u6E38\u620F\u5145\u503C", \u7C7B\u578B: "\u53EF\u5355\u7528\u8BCD", \u5206\u7EC4: "\u7C73\u54C8\u6E38" },
     // xlsx_test/脱敏_支付记录.xlsx
-    { \u8BCD: "\u7C73\u54C8\u6E38", \u54C1\u7C7B: "\u6E38\u620F\u5145\u503C", \u7C7B\u578B: "\u53EF\u5355\u7528\u8BCD" },
+    { \u8BCD: "\u7C73\u54C8\u6E38", \u54C1\u7C7B: "\u6E38\u620F\u5145\u503C", \u7C7B\u578B: "\u53EF\u5355\u7528\u8BCD", \u5206\u7EC4: "\u7C73\u54C8\u6E38" },
     // 同上
-    { \u8BCD: "\u676D\u5DDE\u7F51\u6613\u96F7\u706B\u79D1\u6280\u6709\u9650\u516C\u53F8", \u54C1\u7C7B: "\u6E38\u620F\u5145\u503C", \u7C7B\u578B: "\u53EF\u5355\u7528\u8BCD" },
+    { \u8BCD: "\u676D\u5DDE\u7F51\u6613\u96F7\u706B\u79D1\u6280\u6709\u9650\u516C\u53F8", \u54C1\u7C7B: "\u6E38\u620F\u5145\u503C", \u7C7B\u578B: "\u53EF\u5355\u7528\u8BCD", \u5206\u7EC4: "\u7F51\u6613" },
     // 待账单复核：https://www.thepaper.cn/newsdetail_forward_19711993
-    { \u8BCD: "\u4E0A\u6D77\u53E0\u7EB8\u4E92\u5A31\u7F51\u7EDC\u79D1\u6280\u6709\u9650\u516C\u53F8", \u54C1\u7C7B: "\u6E38\u620F\u5145\u503C", \u7C7B\u578B: "\u53EF\u5355\u7528\u8BCD" },
+    { \u8BCD: "\u4E0A\u6D77\u53E0\u7EB8\u4E92\u5A31\u7F51\u7EDC\u79D1\u6280\u6709\u9650\u516C\u53F8", \u54C1\u7C7B: "\u6E38\u620F\u5145\u503C", \u7C7B\u578B: "\u53EF\u5355\u7528\u8BCD", \u5206\u7EC4: "\u53E0\u7EB8" },
     // 待账单复核：http://finance.ce.cn/stock/gsgdbd/202605/t20260512_2961239.shtml
     // 同一主体也承接腾讯视频会员，必须和游戏业务词出现在同一行才算命中。
     // 待账单复核：https://hb.dzwww.com/p/5226578.html 与 https://m.xfb315.com/tousu/101444358
-    { \u8BCD: "\u6DF1\u5733\u5E02\u817E\u8BAF\u8BA1\u7B97\u673A\u7CFB\u7EDF\u6709\u9650\u516C\u53F8", \u54C1\u7C7B: "\u6E38\u620F\u5145\u503C", \u7C7B\u578B: "\u987B\u914D\u5BF9\u8BCD", \u914D\u5BF9: ["\u70B9\u5238", "\u6E38\u620F", "\u94BB\u77F3", "\u76AE\u80A4", "\u6218\u4EE4"] }
+    { \u8BCD: "\u6DF1\u5733\u5E02\u817E\u8BAF\u8BA1\u7B97\u673A\u7CFB\u7EDF\u6709\u9650\u516C\u53F8", \u54C1\u7C7B: "\u6E38\u620F\u5145\u503C", \u7C7B\u578B: "\u987B\u914D\u5BF9\u8BCD", \u914D\u5BF9: ["\u70B9\u5238", "\u6E38\u620F", "\u94BB\u77F3", "\u76AE\u80A4", "\u6218\u4EE4"], \u5206\u7EC4: "\u817E\u8BAF" },
+    // 库洛：官方用户协议 1.1 / 1.3，待账单复核。https://wutheringwaves.kurogames.com/p/agreement_public.html
+    { \u8BCD: "\u5E7F\u5DDE\u5E93\u6D1B\u79D1\u6280\u6709\u9650\u516C\u53F8", \u54C1\u7C7B: "\u6E38\u620F\u5145\u503C", \u7C7B\u578B: "\u53EF\u5355\u7528\u8BCD", \u5206\u7EC4: "\u5E93\u6D1B" },
+    { \u8BCD: "\u4E0A\u6D77\u5E93\u6D1B\u4E03\u5B9E\u79D1\u6280\u6709\u9650\u516C\u53F8", \u54C1\u7C7B: "\u6E38\u620F\u5145\u503C", \u7C7B\u578B: "\u53EF\u5355\u7528\u8BCD", \u5206\u7EC4: "\u5E93\u6D1B" },
+    { \u8BCD: "\u5E93\u6D1B\u6E38\u620F", \u54C1\u7C7B: "\u6E38\u620F\u5145\u503C", \u7C7B\u578B: "\u53EF\u5355\u7528\u8BCD", \u5206\u7EC4: "\u5E93\u6D1B" },
+    { \u8BCD: "Kuro Games", \u54C1\u7C7B: "\u6E38\u620F\u5145\u503C", \u7C7B\u578B: "\u53EF\u5355\u7528\u8BCD", \u5206\u7EC4: "\u5E93\u6D1B" },
+    // 鹰角：《终末地》隐私政策与官网应用信息，待账单复核。https://user.hypergryph.com/protocol/plain/endfield/privacy
+    { \u8BCD: "\u4E0A\u6D77\u9E70\u89D2\u7F51\u7EDC\u79D1\u6280\u6709\u9650\u516C\u53F8", \u54C1\u7C7B: "\u6E38\u620F\u5145\u503C", \u7C7B\u578B: "\u53EF\u5355\u7528\u8BCD", \u5206\u7EC4: "\u9E70\u89D2" },
+    { \u8BCD: "\u4E0A\u6D77\u9E70\u89D2\u5854\u7F57\u65AF\u7F51\u7EDC\u79D1\u6280\u6709\u9650\u516C\u53F8", \u54C1\u7C7B: "\u6E38\u620F\u5145\u503C", \u7C7B\u578B: "\u53EF\u5355\u7528\u8BCD", \u5206\u7EC4: "\u9E70\u89D2" },
+    { \u8BCD: "\u4E0A\u6D77\u9E70\u89D2\u5F00\u62D3\u8005\u7F51\u7EDC\u79D1\u6280\u6709\u9650\u516C\u53F8", \u54C1\u7C7B: "\u6E38\u620F\u5145\u503C", \u7C7B\u578B: "\u53EF\u5355\u7528\u8BCD", \u5206\u7EC4: "\u9E70\u89D2" },
+    { \u8BCD: "\u9E70\u89D2\u7F51\u7EDC", \u54C1\u7C7B: "\u6E38\u620F\u5145\u503C", \u7C7B\u578B: "\u53EF\u5355\u7528\u8BCD", \u5206\u7EC4: "\u9E70\u89D2" },
+    { \u8BCD: "Hypergryph", \u54C1\u7C7B: "\u6E38\u620F\u5145\u503C", \u7C7B\u578B: "\u53EF\u5355\u7528\u8BCD", \u5206\u7EC4: "\u9E70\u89D2" },
+    // 莉莉丝：官方许可及服务协议 6.1，待账单复核。http://www.lilithcdn.com/termofservice
+    { \u8BCD: "\u4E0A\u6D77\u8389\u8389\u4E1D\u7F51\u7EDC\u79D1\u6280\u6709\u9650\u516C\u53F8", \u54C1\u7C7B: "\u6E38\u620F\u5145\u503C", \u7C7B\u578B: "\u53EF\u5355\u7528\u8BCD", \u5206\u7EC4: "\u8389\u8389\u4E1D" },
+    { \u8BCD: "\u4E0A\u6D77\u8389\u8389\u4E1D\u8BA1\u7B97\u673A\u6280\u672F\u6709\u9650\u516C\u53F8", \u54C1\u7C7B: "\u6E38\u620F\u5145\u503C", \u7C7B\u578B: "\u53EF\u5355\u7528\u8BCD", \u5206\u7EC4: "\u8389\u8389\u4E1D" },
+    { \u8BCD: "\u4E0A\u6D77\u8389\u8389\u4E1D\u79D1\u6280\u80A1\u4EFD\u6709\u9650\u516C\u53F8", \u54C1\u7C7B: "\u6E38\u620F\u5145\u503C", \u7C7B\u578B: "\u53EF\u5355\u7528\u8BCD", \u5206\u7EC4: "\u8389\u8389\u4E1D" },
+    { \u8BCD: "\u8389\u8389\u4E1D\u6E38\u620F", \u54C1\u7C7B: "\u6E38\u620F\u5145\u503C", \u7C7B\u578B: "\u53EF\u5355\u7528\u8BCD", \u5206\u7EC4: "\u8389\u8389\u4E1D" },
+    { \u8BCD: "Lilith Games", \u54C1\u7C7B: "\u6E38\u620F\u5145\u503C", \u7C7B\u578B: "\u53EF\u5355\u7528\u8BCD", \u5206\u7EC4: "\u8389\u8389\u4E1D" },
+    // 心动：官网与 1818 黄金眼报道，待账单复核。https://www.xd.com/
+    { \u8BCD: "\u5FC3\u52A8\u7F51\u7EDC\u80A1\u4EFD\u6709\u9650\u516C\u53F8", \u54C1\u7C7B: "\u6E38\u620F\u5145\u503C", \u7C7B\u578B: "\u53EF\u5355\u7528\u8BCD", \u5206\u7EC4: "\u5FC3\u52A8" },
+    { \u8BCD: "\u6613\u73A9\uFF08\u4E0A\u6D77\uFF09\u7F51\u7EDC\u79D1\u6280\u6709\u9650\u516C\u53F8", \u54C1\u7C7B: "\u6E38\u620F\u5145\u503C", \u7C7B\u578B: "\u53EF\u5355\u7528\u8BCD", \u5206\u7EC4: "\u5FC3\u52A8" },
+    { \u8BCD: "TapTap", \u54C1\u7C7B: "\u6E38\u620F\u5145\u503C", \u7C7B\u578B: "\u53EF\u5355\u7528\u8BCD", \u5206\u7EC4: "\u5FC3\u52A8" }
   ];
-  var normalize = (text) => text.replace(/[《》\s]/gu, "").toLowerCase();
+  var normalize = (text) => text.replace(/[《》\s]/gu, "").normalize("NFKC").toLowerCase();
   function inspect(entry, fields, goods) {
     if (!fields.some((text) => text.includes(normalize(entry.\u8BCD)))) return null;
     if (entry.\u7C7B\u578B !== "\u987B\u914D\u5BF9\u8BCD") return { entry, pair: null, confirmed: true };
@@ -32063,23 +32084,37 @@
   var coverageList = byId("coverage-list");
   var latest = 0;
   function renderCoverage(entries) {
-    const groups = /* @__PURE__ */ new Map();
+    const element = (tag, text, className) => {
+      const node2 = document.createElement(tag);
+      if (text !== void 0) node2.textContent = text;
+      if (className) node2.className = className;
+      return node2;
+    };
+    const categories = /* @__PURE__ */ new Map();
     for (const entry of entries) {
-      if (!groups.has(entry.\u54C1\u7C7B)) groups.set(entry.\u54C1\u7C7B, []);
-      groups.get(entry.\u54C1\u7C7B).push(entry.\u8BCD);
+      if (!categories.has(entry.\u54C1\u7C7B)) categories.set(entry.\u54C1\u7C7B, /* @__PURE__ */ new Map());
+      const groups = categories.get(entry.\u54C1\u7C7B);
+      if (!groups.has(entry.\u5206\u7EC4)) groups.set(entry.\u5206\u7EC4, []);
+      groups.get(entry.\u5206\u7EC4).push(entry);
     }
-    coverageList.replaceChildren(...[...groups].flatMap(([name, words]) => {
-      const title = document.createElement("p");
-      title.className = "category";
-      title.textContent = name;
-      const list = document.createElement("ul");
-      list.className = "terms";
-      list.append(...words.map((word) => {
-        const item = document.createElement("li");
-        item.textContent = word;
-        return item;
-      }));
-      return [title, list];
+    coverageList.replaceChildren(...[...categories].flatMap(([name, groups]) => {
+      const title = element("p", name, "category");
+      const vendors = [...groups].map(([label, items]) => {
+        const details = element("details", void 0, "vendor");
+        const summary = element("summary");
+        const toggle = element("span", void 0, "toggle");
+        toggle.setAttribute("aria-hidden", "true");
+        summary.append(element("span", label, "group-name"), element("span", `${items.length} \u4E2A`, "count"), toggle);
+        const list = element("ul", void 0, "terms");
+        list.append(...items.map((entry) => {
+          const item = element("li", entry.\u8BCD);
+          if (entry.\u7C7B\u578B === "\u987B\u914D\u5BF9\u8BCD") item.append(element("small", "\u9700\u914D\u5BF9", "pair-tag"));
+          return item;
+        }));
+        details.append(summary, list);
+        return details;
+      });
+      return [title, ...vendors];
     }));
   }
   renderCoverage(coverage);
