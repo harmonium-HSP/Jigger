@@ -11,6 +11,14 @@ header{background:var(--ink);color:white;border-bottom:3px solid var(--gold)}.ba
 .unclear summary:hover{background:none}
 .unclear summary h3{display:inline;font-size:1.1rem}
 .unclear .note{margin-top:10px}
+.vendor{background:none;border:0;border-radius:0}
+.vendor summary{padding:4px 0;background:none;font-size:.95rem}
+.vendor summary:hover{background:none}
+.vendor .group-name{font-weight:600}
+.vendor .count{margin-left:auto;color:var(--muted);font-size:.82rem;font-weight:400}
+.vendor .toggle{margin-left:8px}
+.vendor .terms{margin:4px 0 8px}
+.pair-tag{margin-left:6px;color:#8a6a2f;font-size:.78rem}
 
 html{scrollbar-gutter:stable}
 .bar{gap:12px}
