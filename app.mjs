@@ -1,4 +1,5 @@
 import { analyzeFile } from './analysis.mjs';
+import { coverage } from './analysis/evidence.mjs';
 import { renderResult } from './results.mjs';
 
 const byId = id => document.getElementById(id);
@@ -7,7 +8,32 @@ const zone = byId('drop-zone');
 const guide = byId('guide');
 const results = byId('results');
 const status = byId('status');
+const coverageList = byId('coverage-list');
 let latest = 0;
+
+// 按品类分组渲染名单；数据来自 evidence.mjs，页面不再手写一份。
+function renderCoverage(entries) {
+  const groups = new Map();
+  for (const entry of entries) {
+    if (!groups.has(entry.品类)) groups.set(entry.品类, []);
+    groups.get(entry.品类).push(entry.词);
+  }
+  coverageList.replaceChildren(...[...groups].flatMap(([name, words]) => {
+    const title = document.createElement('p');
+    title.className = 'category';
+    title.textContent = name;
+    const list = document.createElement('ul');
+    list.className = 'terms';
+    list.append(...words.map(word => {
+      const item = document.createElement('li');
+      item.textContent = word;
+      return item;
+    }));
+    return [title, list];
+  }));
+}
+
+renderCoverage(coverage);
 
 async function selectFiles(files) {
   if (!files.length) return;
@@ -23,12 +49,9 @@ async function selectFiles(files) {
     if (request !== latest) return;
     if (!result.ok) { status.textContent = result.message; return; }
     guide.open = false;
-    const terms = document.querySelector('.terms');
-    terms.replaceChildren(...result.coverage.map(term => {
-      const item = document.createElement('li'); item.textContent = term; return item;
-    }));
+    renderCoverage(result.coverage);
     renderResult(results,result);
-    status.textContent = '分析完成，已生成本次证据清单。';
+    status.textContent = result.message ? '分析完成，没有筛出疑似支出。' : '分析完成，已生成本次证据清单。';
     results.tabIndex = -1;
     results.focus();
     results.scrollIntoView({block:'start'});

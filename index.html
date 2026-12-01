@@ -4,28 +4,39 @@
   <meta charset="utf-8">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>家长微信对账 · Jigger</title>
-  <link rel="stylesheet" href="styles.css">
-  <script type="module" src="./app.mjs"></script>
+  <title>家长支付对账 · Jigger</title>
+  <link rel="stylesheet" href="styles.css?v=4">
+  <script defer src="./app.bundle.js"></script>
 </head>
 <body>
   <a class="skip" href="#import">直接前往文件导入</a>
-  <header><div class="bar"><div class="brand"><span class="mark" aria-hidden="true"></span>Jigger</div><span class="private"><span aria-hidden="true"></span> 本地对账工作台</span></div></header>
+  <header>
+    <div class="bar">
+      <div class="brand"><span class="mark" aria-hidden="true"></span>Jigger</div>
+      <nav class="mask-nav" aria-label="Jigger 工具">
+        <a href="index.html" aria-current="page">账单筛选</a>
+        <a href="anonymize.html">账单脱敏</a>
+      </nav>
+    </div>
+  </header>
   <main>
-    <div class="intro"><h1>家长微信对账</h1><p>核对在查账户的疑似支出，整理供事后申诉核对的证据清单。</p></div>
+    <div class="intro"><h1>家长支付对账</h1><p>核对在查账户的疑似支出，整理供事后申诉核对的证据清单。</p></div>
     <div class="workspace">
       <details id="guide" open>
         <summary><span class="number">01</span><strong>导出引导</strong><span class="toggle" aria-hidden="true"></span></summary>
         <div class="guide-body">
-          <button type="button" id="skip-guide">已有文件，直接导入 <span aria-hidden="true">↗</span></button>
+          <button type="button" id="skip-guide">已有对账文件，直接导入 <span aria-hidden="true">↗</span></button>
           <h2>什么时候值得导出？</h2>
-          <p>下面任意一种情况，都可以导出看一看。不必凑齐，也不能仅凭这些观察认定发生了消费。</p>
+          <p>不论用哪个平台付款，发现余额少了、和记得的开销对不上，就可以查查那段时间的账单。不用等到收到付款通知，也不用先知道是哪一笔交易。</p>
           <ul class="observations">
-            <li>孩子偷偷拿手机，或放好的手机位置、朝向经常变。</li><li>余额似乎莫名变少。</li><li>孩子出现时神情紧张，然后小心或迅速离开。</li><li>作息突然改变，例如特别晚睡或特别早起。</li><li>家里出现陌生快递或多了东西，问过之后孩子回避。</li>
+            <li>手机曾被拿走，或放好的手机位置、朝向经常变。</li>
+            <li>孩子使用手机后显得紧张，或近期的作息突然改变。</li>
+            <li>家里出现不知道从哪儿来的快递或物品。</li>
           </ul>
-          <p class="note">工具不会根据对账文件判断这些观察是否发生，也不判断每一笔是谁操作的。</p>
-          <h2>如何从微信导出？</h2>
-          <p>仅供账户实名本人或未成年人账户的监护人核对依法可导出的账单。银行卡扣款通常能在手机银行查到，零钱或零钱通扣款则不一定能查到。</p>
+          <p class="note">这些情况只是查账的线索。账单不能证明是谁付款，也不能证明付款未经同意。</p>
+          <h2>如何导出对账文件？</h2>
+          <p>先查余额变少的账户。如果少的是银行卡余额，先从手机银行查扣款明细；如果明细显示扣款经过微信或支付宝，再到对应的 App 查。只核对你有权查看和导出的账单。</p>
+          <h3>从微信导出</h3>
           <ol class="steps">
             <li><b>进入在查账户的账单</b><p>打开微信「我 → 服务 → 钱包 → 账单」，点右上角「… → 下载账单」。旧版从「常见问题 → 下载账单」进入。</p></li>
             <li><b>选择「用于个人对账」</b><p>如果可以选交易类型，请选「全部」。建议先选最近 1–3 个月，每次最长可选一年。不要选「用作证明材料」的盖章 PDF。</p></li>
@@ -33,6 +44,20 @@
             <li><b>实名本人验证，等待文件送达</b><p>如果账户是家长实名、孩子能付款，刷脸的是家长，文件也包含家长自己的日常消费。若账户是未成年人实名，必须由本人完成验证，监护人在场；本人不配合就不能代办。</p><p>按微信提示完成刷脸、姓名身份证或支付密码等验证。本工具不代办或绕过验证。提交后 24 小时内送达。</p></li>
           </ol>
           <p class="note">按<a href="https://pay.weixin.qq.com/doc/user/4021834826" target="_blank" rel="noopener noreferrer">微信支付用户手册</a>，个人对账文件包含已删除记录，但不会标出哪几笔被删过。</p>
+          <h3>从支付宝导出</h3>
+          <ol class="steps">
+            <li><b>进入支付宝账单</b><p>打开支付宝「我的 → 账单」，点右上角「… → 开具交易流水证明」。</p></li>
+            <li><b>选择「用于个人对账」</b><p>交易类型选「全部」。时间范围要覆盖你想核对的那段时间。</p></li>
+            <li><b>收取并解压账单</b><p>填写接收邮箱，按支付宝提示完成验证。在邮件中下载压缩包，再到支付宝的「开具记录」查看解压密码。解压后得到 CSV 对账文件。</p></li>
+          </ol>
+          <h2>导出后怎么核对？</h2>
+          <ul class="observations">
+            <li><strong>微信账单：</strong>把 XLSX 或 CSV 直接拖进「导入对账文件」，不用先逐行查看。Jigger 会按页面列出的规则筛选，并说明每笔为什么被挑出来。没有筛出记录，不代表没有发生相关消费。</li>
+            <li><strong>支付宝账单：</strong>把解压后的 CSV 拖进「导入对账文件」，即可按页面列出的规则筛选。</li>
+          </ul>
+          <h3>自行核对账单，或回查筛选结果</h3>
+          <p>打开对应的账单表格。先在「收/支」列筛出支出，再结合「交易对方」和「商品」（微信）或「商品说明」（支付宝）看买了什么。接着对照交易时间、金额和交易状态，确认是否是你要找的记录。仅凭时间和金额，不能判断是谁付款。</p>
+          <p>从 Jigger 的清单回查时，用交易单号在导入的那份账单里找。如果导入的是脱敏副本，替代编号只能在那份副本里核对。银行卡和支付 App 都记下了同一笔扣款时，不要重复计算。</p>
         </div>
       </details>
       <div class="import-column">
@@ -40,14 +65,14 @@
           <div class="section-heading"><span class="number">02</span><h2 id="import-title">导入对账文件</h2></div>
           <div id="drop-zone">
             <svg class="file-art" viewBox="0 0 116 94" fill="none" aria-hidden="true"><g stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path fill="#c8ded3" d="m30 21 38-9 15 63-38 9z"/><path fill="#fffdf5" d="M41 10h34l11 12v56l-5-3-5 3-5-3-5 3-5-3-5 3-5-3-5 3-5-3z"/><path d="M74 10v14h12M49 34h26M49 42h18M49 51h14"/><circle cx="83" cy="65" r="13" fill="#e7bb71"/><path d="M83 72V58m-6 6 6-6 6 6"/></g></svg>
-            <h3>拖入微信对账文件</h3><p id="formats">支持 XLSX、CSV，不接受盖章 PDF</p>
+            <h3>拖入个人对账文件</h3><p id="formats">微信：XLSX 或 CSV；支付宝：CSV。不接受盖章 PDF。</p>
             <label class="picker"><input id="file-input" type="file" accept=".xlsx,.csv" aria-describedby="formats"><span>选择本地文件</span></label>
           </div>
           <p class="file-help">一次只分析一份。选择新文件会替换上一份结果。</p>
           <p id="status" role="status" aria-live="polite" aria-atomic="true">等待选择文件</p>
           <noscript>请启用 JavaScript，以便在本机分析文件。</noscript>
         </section>
-        <aside aria-labelledby="coverage-title"><h2 id="coverage-title">规则覆盖</h2><p class="category">游戏充值</p><ul class="terms"><li>4399游戏</li><li>4399游戏支付</li><li>四三九九网络股份有限公司</li></ul><p>目前仅识别以上名称。规则没覆盖到的消费不会出现在清单里。</p></aside>
+        <aside aria-labelledby="coverage-title"><h2 id="coverage-title">规则覆盖</h2><div id="coverage-list"></div><p>目前仅识别以上名称。规则没覆盖到的消费不会出现在清单里。</p></aside>
         <p class="privacy-note"><strong>账单留在本机</strong><br>无需注册。文件只在当前浏览器内解析，不会上传。</p>
       </div>
     </div>

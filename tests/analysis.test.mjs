@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { analyzeFile } from '../analysis.mjs';
+import { coverage } from '../analysis/evidence.mjs';
 
 const headers = ['交易时间','交易类型','交易对方','商品','收/支','金额(元)','支付方式','当前状态','交易单号','商户单号','备注'];
-const coverage = ['4399游戏','4399游戏支付','四三九九网络股份有限公司'];
 const categories = ['游戏充值','卡牌盲盒','直播打赏','二手交易'];
 const empty = '这份对账文件里没有发现疑似支出。规则没覆盖到的消费不会出现在清单里。';
 const row = (fields = {}) => headers.map(key => ({交易时间:'2026-01-02 12:00:00',交易类型:'商户消费',交易对方:'便利店',商品:'饮料','收/支':'支出','金额(元)':'12.34',支付方式:'零钱',当前状态:'支付成功',交易单号:'000123456789012345678',商户单号:'000002',备注:'/',...fields})[key]);
@@ -19,6 +19,62 @@ test('reads account metadata and keeps everyday expenses outside evidence', asyn
   assert.equal(result.message,empty);
   assert.deepEqual(result.groups.flatMap(g => g.rows),[]);
   assert.deepEqual(result.coverage,coverage);
+});
+
+test('coverage is the single source and declares category and match type', () => {
+  assert.equal(new Set(coverage.map(entry => entry.词)).size,coverage.length);
+  for (const entry of coverage) {
+    assert.ok(categories.includes(entry.品类));
+    assert.ok(['可单用词','须配对词'].includes(entry.类型));
+    if (entry.类型 === '须配对词') assert.ok(entry.配对?.length > 0);
+  }
+});
+
+test('pairs the Tencent entity with a game word and keeps Tencent Video out', async () => {
+  const rows = [
+    row({交易时间:'2026-01-02 09:00:00',交易对方:'深圳市腾讯计算机系统有限公司',商品:'腾讯视频VIP包月自动续费','金额(元)':'25'}),
+    row({交易时间:'2026-01-02 12:00:00',交易对方:'深圳市腾讯计算机系统有限公司',商品:'和平精英点券','金额(元)':'6'}),
+    row({交易时间:'2026-01-02 14:00:00',交易对方:'杭州网易雷火科技有限公司',商品:'蛋仔派对礼包','金额(元)':'30'}),
+    row({交易时间:'2026-01-02 16:00:00',交易对方:'上海叠纸互娱网络科技有限公司',商品:'叠纸充值中心','金额(元)':'98'}),
+  ];
+  const result = await analyzeFile(csv([headers,...rows]));
+  const group = result.groups[0];
+  assert.equal(group.name,'游戏充值');
+  assert.deepEqual(result.total,{count:2,amount:36});
+  assert.deepEqual(group.rows.map(r => [r.交易对方,r.判断]),[
+    ['杭州网易雷火科技有限公司','高度疑似'],['深圳市腾讯计算机系统有限公司','高度疑似'],['上海叠纸互娱网络科技有限公司','待核对']]);
+  assert.deepEqual(group.rows.map(r => r.品类),['游戏充值','游戏充值','游戏充值']);
+  assert.deepEqual(group.rows.find(r => r.交易对方 === '深圳市腾讯计算机系统有限公司').对上的词,
+    ['深圳市腾讯计算机系统有限公司','点券']);
+  assert.equal(group.rows.some(r => r.商品 === '腾讯视频VIP包月自动续费'),false);
+});
+
+test('counts multi-business charges without a product word as unconfirmed', async () => {
+  const rows = [
+    row({交易时间:'2026-01-02 12:00:00',交易对方:'深圳市腾讯计算机系统有限公司',商品:'腾讯视频VIP包月自动续费','金额(元)':'25'}),
+    row({交易时间:'2026-01-02 14:00:00',交易对方:'深圳市腾讯计算机系统有限公司',商品:'授权码销售','金额(元)':'30'}),
+    row({交易时间:'2026-01-02 16:00:00',交易对方:'深圳市腾讯计算机系统有限公司',商品:'和平精英点券','金额(元)':'6'}),
+  ];
+  const result = await analyzeFile(csv([headers,...rows]));
+  assert.deepEqual(result.total,{count:1,amount:6});
+  assert.deepEqual(result.groups[0].rows.map(r => r.商品),['和平精英点券']);
+  assert.equal(result.unclear.length,2);
+  assert.deepEqual(result.unclear.map(r => [r.商品,r.金额,r.品类,r.对上的词,r.未确认]),[
+    ['腾讯视频VIP包月自动续费',25,'游戏充值',['深圳市腾讯计算机系统有限公司'],true],
+    ['授权码销售',30,'游戏充值',['深圳市腾讯计算机系统有限公司'],true]]);
+  assert.equal(result.message,'');
+});
+
+test('the pair word must appear in the product column, not in remarks or the other column', async () => {
+  const rows = [
+    row({交易类型:'转账',交易对方:'深圳市腾讯计算机系统有限公司',商品:'饮料',备注:'点券','金额(元)':'6'}),
+    row({交易对方:'点券卖家',商品:'深圳市腾讯计算机系统有限公司','金额(元)':'6'}),
+  ];
+  const result = await analyzeFile(csv([headers,...rows]));
+  assert.deepEqual(result.groups.flatMap(g => g.rows),[]);
+  assert.deepEqual(result.total,{count:0,amount:0});
+  assert.equal(result.unclear.length,2);
+  assert.match(result.message,/未确认/);
 });
 
 // Positive examples: https://u.4399.com/appeal/course.html and https://my.4399.com/help/article-view-id-6086
@@ -126,6 +182,61 @@ test('rejects files above 32 MiB before reading, but accepts the exact limit', a
   assert.deepEqual(rejected.total,{count:0,amount:0});
   assert.equal((await analyzeFile(sized(limit))).ok,true);
   assert.equal(reads,1);
+});
+
+test('reads an Alipay personal CSV by header and applies existing expense rules', async () => {
+  const fields = ['交易时间','交易分类','交易对方','对方账号','商品说明','收/支','金额','收/付款方式','交易状态','交易订单号','商家订单号','备注'];
+  const expense = ['2026/11/6 22:39','数码娱乐','合成商户','合成账号','miHoYo Games, 合成商品','支出','6','余额','交易成功','000123456789012345678','000002',''];
+  const withDirection = direction => expense.map((value,index) => index === 5 ? direction : value);
+  const result = await analyzeFile(csv([['导出信息：'],['姓名：'],['支付宝账户：'],
+    ['起始时间：[2026-11-01 00:00:00]    终止时间：[2026-11-24 23:59:59]'],
+    ['不计收支：1笔'],fields,expense,withDirection('收入'),withDirection('不计收支')], '支付宝账单.csv'));
+  assert.equal(result.ok,true);
+  assert.equal(result.source,'支付宝');
+  assert.equal(result.hasAccount,false);
+  assert.equal(result.period,'2026-11-01 00:00:00 至 2026-11-24 23:59:59');
+  assert.deepEqual(result.total,{count:1,amount:6});
+  assert.deepEqual(result.groups[0].rows,[{交易时间:'2026/11/6 22:39',交易类型:'数码娱乐',交易对方:'合成商户',商品:'miHoYo Games, 合成商品',金额:6,支付方式:'余额',当前状态:'交易成功',交易单号:'000123456789012345678',商户单号:'000002',品类:'游戏充值',判断:'高度疑似',加重标记:['深夜支出','标准档位'],对上的词:['miHoYo Games']}]);
+});
+
+test('Alipay masking removes identifiers and keeps the CSV usable for screening', async () => {
+  const {anonymizeStatementInMemory} = await import('../mask-app.mjs');
+  const {anonymizeStatement} = await import('../mask_statement.mjs');
+  const fields = ['交易时间','交易分类','交易对方','对方账号','商品说明','收/支','金额','收/付款方式','交易状态','交易订单号','商家订单号','备注'];
+  const expense = ['2026/11/6 22:39','数码娱乐','合成商户','private@example.test','miHoYo Games, "合成"\n商品','支出','6','储蓄卡(9876)','交易成功','000123456789012345678','000002','=合成文本'];
+  const transfer = [expense[0],'转账红包','合成个人','合成账号','转账','收入','10','余额','交易成功',expense[9],'/',''];
+  const input = await csv([['姓名：合成姓名'],['支付宝账户：合成主账号'],fields,expense,transfer]).arrayBuffer();
+  const {outputBuffer,stats} = anonymizeStatementInMemory(input,false);
+  assert.deepEqual(Buffer.from(outputBuffer),anonymizeStatement(Buffer.from(input),false));
+  const output = new TextDecoder().decode(outputBuffer);
+  for (const token of ['合成姓名','合成主账号','private@example.test','9876','合成个人','合成账号',expense[9]]) {
+    assert.equal(output.includes(token),false);
+    assert.equal(JSON.stringify(stats.sampleRows).includes(token),false);
+  }
+  assert.equal(stats.totalRows,2);
+  assert.equal(stats.sampleRows[0].maskedTx,stats.sampleRows[1].maskedTx);
+  assert.ok(output.includes("'=合成文本"));
+  const result = await analyzeFile(new File([outputBuffer],'脱敏.csv'));
+  assert.equal(result.source,'支付宝');
+  assert.deepEqual(result.total,{count:1,amount:6});
+  assert.equal(result.groups[0].rows[0].商品,expense[4]);
+  assert.equal(result.groups[0].rows[0].商户单号,'MCH-000001');
+  assert.throws(() => anonymizeStatement(new TextEncoder().encode('无法识别,不能输出'),false),/表头/);
+});
+
+test('WeChat can still be masked and screened in CSV and XLSX formats', async () => {
+  const {anonymizeStatementInMemory} = await import('../mask-app.mjs');
+  const {utils,write} = await import('../vendor/xlsx.mjs');
+  const rows = [['微信昵称：[合成姓名]'],headers,row({商品:'4399游戏'})];
+  const wb = utils.book_new();
+  utils.book_append_sheet(wb,utils.aoa_to_sheet(rows),'账单');
+  for (const [data,isXlsx] of [[await csv(rows).arrayBuffer(),false],[write(wb,{type:'array',bookType:'xlsx'}),true]]) {
+    const {outputBuffer} = anonymizeStatementInMemory(data,isXlsx);
+    const result = await analyzeFile(new File([outputBuffer],isXlsx ? '脱敏.xlsx' : '脱敏.csv'));
+    assert.equal(result.source,'微信');
+    assert.equal(result.nickname,'用户***');
+    assert.equal(result.groups[0].rows[0].交易单号,'TX-000001');
+  }
 });
 
 test('rejects unsupported or unrecognizable files without evidence', async () => {

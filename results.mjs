@@ -1,3 +1,5 @@
+import { utils, write } from './vendor/xlsx.mjs';
+
 const columns = ['判断','交易时间','交易类型','交易对方','商品','金额','支付方式','当前状态','交易单号','商户单号','品类','加重标记','对上的词'];
 const money = value => value.toFixed(2);
 const values = row => columns.map(key => key === '金额' ? money(row[key]) : Array.isArray(row[key]) ? row[key].join('、') : row[key]);
@@ -14,9 +16,22 @@ function csvCell(value) {
   return `"${safe.replaceAll('"','""')}"`;
 }
 
+export function evidenceWorkbook(rows) {
+  const sheet = utils.aoa_to_sheet([columns,...rows.map(row => values(row).map((value,index) =>
+    columns[index] === '金额' ? row.金额 : String(value ?? '')))]);
+  sheet['!cols'] = columns.map(key => ({wch: key.endsWith('单号')
+    ? rows.reduce((width,row) => Math.max(width,(row[key]?.length ?? 0) + 3), 24)
+    : key === '交易时间' ? 22 : 16}));
+  for (let i = 0; i < rows.length; i++) sheet[`F${i + 2}`].z = '0.00';
+  const workbook = utils.book_new();
+  utils.book_append_sheet(workbook,sheet,'证据清单');
+  return write(workbook,{type:'array',bookType:'xlsx'});
+}
+
 function exportActions(rows) {
   const actions = node('div', undefined, 'actions');
   const copy = node('button','复制证据清单');
+  const excel = node('button','下载 Excel');
   const download = node('button','下载 CSV');
   const status = node('p');
   status.setAttribute('role','status');
@@ -32,7 +47,12 @@ function exportActions(rows) {
     const link = node('a'); link.href = url; link.download = '证据清单.csv';
     link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
-  actions.append(copy,download,status,node('small','用表格软件导入 CSV 时，请将交易单号和商户单号列设为文本，以保留完整号码。'));
+  excel.onclick = () => {
+    const url = URL.createObjectURL(new Blob([evidenceWorkbook(rows)],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));
+    const link = node('a'); link.href = url; link.download = '证据清单.xlsx';
+    link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+  actions.append(excel,download,copy,status,node('small','要在 Excel 中查看完整单号，请直接下载 Excel。CSV 适合导入其他工具。'));
   return actions;
 }
 
@@ -49,11 +69,40 @@ function groupSection(group, refunded = false) {
   wrap.append(table); section.append(wrap); return section;
 }
 
+function unclearSection(rows) {
+  const section = node('section', undefined, 'evidence-group unclear');
+  const details = node('details');
+  const summary = node('summary');
+  const toggle = node('span', undefined, 'toggle');
+  toggle.setAttribute('aria-hidden','true');
+  summary.append(node('h3', `查看未确认明细（${rows.length} 笔）`), toggle);
+  details.append(summary,
+    node('p','这些支出由已知兼营主体收取，商品里没有对上游游戏业务的词。它们不计入高度疑似，也不在证据清单里。','note'));
+  const wrap = node('div', undefined, 'table-scroll'); wrap.tabIndex = 0;
+  wrap.setAttribute('role','region'); wrap.setAttribute('aria-label','未确认明细，可横向滚动');
+  const labels = ['交易时间','交易对方','商品','金额','当前状态'];
+  const table = node('table'); const header = table.createTHead().insertRow();
+  labels.forEach(label => { const th = node('th', label); th.scope = 'col'; header.append(th); });
+  const body = table.createTBody();
+  rows.forEach(row => {
+    const tr = body.insertRow();
+    [row.交易时间,row.交易对方,row.商品,row.金额 === null ? '—' : money(row.金额),row.当前状态]
+      .forEach(value => tr.append(node('td', value)));
+  });
+  wrap.append(table); details.append(wrap); section.append(details);
+  return section;
+}
+
 export function renderResult(root, result) {
   const account = node('section',undefined,'account');
-  account.append(node('h2','在查账户'),node('p',result.hasAccount ? `微信昵称：${result.nickname}` : '没有读到账户名称'),node('p',result.period || '没有读到账单起止时间'));
+  account.append(node('h2','在查账户'),node('p',`账单来源：${result.source}`));
+  if (result.source === '微信') account.append(node('p',result.hasAccount ? `微信昵称：${result.nickname}` : '没有读到账户名称'));
+  account.append(node('p',result.period || '没有读到账单起止时间'));
   const totals = node('section',undefined,'totals');
   totals.append(node('h2','高度疑似汇总'),node('strong',`${result.total.count} 笔 · ${money(result.total.amount)} 元`),node('p','待核对和已退款不计入汇总。疑似支出不表示未经同意。'));
+  const unclear = result.unclear ?? [];
+  if (unclear.length) totals.append(node('p',`另有 ${unclear.length} 笔未确认，不计入汇总。`));
   const rows = [...result.groups.flatMap(g => g.rows),...result.refunds];
-  root.replaceChildren(account,totals,node('h2','证据清单'),rows.length ? exportActions(rows) : node('p',result.message,'empty'),...result.groups.map(g => groupSection(g)),groupSection({name:'已退款',rows:result.refunds},true));
+  root.replaceChildren(account,totals,...(unclear.length ? [unclearSection(unclear)] : []),
+    node('h2','证据清单'),rows.length ? exportActions(rows) : node('p',result.message,'empty'),...result.groups.map(g => groupSection(g)),groupSection({name:'已退款',rows:result.refunds},true));
 }

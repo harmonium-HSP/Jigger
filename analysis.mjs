@@ -10,7 +10,7 @@ const emptyMessage = '这份对账文件里没有发现疑似支出。规则没�
 
 export async function analyzeFile(file) {
   const base = {ok:false, message:unrecognized, nickname:'', period:'', hasAccount:false,
-    coverage:[...coverage], total:{count:0,amount:0}, refunds:[],
+    coverage:[...coverage], total:{count:0,amount:0}, refunds:[], unclear:[],
     groups:names.map(name => ({name,count:0,amount:0,rows:[]}))};
   if (file?.size > maxFileMiB*1024*1024) {
     return {...base,message:`文件超过 ${maxFileMiB} MiB，未读取。请缩短导出时间范围后再试。`};
@@ -19,16 +19,19 @@ export async function analyzeFile(file) {
   try { statement = await readStatement(file); }
   catch { return base; }
   if (!statement) return base;
-  const {nickname,period,hasAccount} = statement;
-  let candidates;
-  try { candidates = statement.records.flatMap(evidence); }
+  const {source,nickname,period,hasAccount} = statement;
+  let found;
+  try { found = statement.records.flatMap(evidence); }
   catch (error) {
     if (error instanceof InvalidAmount) return {...base,message:error.message};
     throw error;
   }
+  const candidates = found.filter(row => !row.未确认);
+  const unclear = found.filter(row => row.未确认);
   const rows = names.flatMap(name => markCategory(name,candidates));
   const refunds = refundRows(rows);
   const groups = names.map(name => summarize(name,rows));
   const total = {count:groups.reduce((sum,g) => sum+g.count,0), amount:groups.reduce((sum,g) => sum+Math.round(g.amount*100),0)/100};
-  return {...base,ok:true,message:rows.length ? '' : emptyMessage,nickname,period,hasAccount,groups,refunds,total};
+  const message = rows.length ? '' : unclear.length ? `没有确认的疑似支出；另有 ${unclear.length} 笔未确认。` : emptyMessage;
+  return {...base,ok:true,message,source,nickname,period,hasAccount,groups,refunds,total,unclear};
 }

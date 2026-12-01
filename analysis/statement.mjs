@@ -1,10 +1,30 @@
 import { read, utils, SSF } from '../vendor/xlsx.mjs';
 
 const required = ['交易时间','交易类型','交易对方','商品','收/支','金额(元)','支付方式','当前状态','交易单号','商户单号','备注'];
+const alipayFields = ['交易时间','交易分类','交易对方','商品说明','收/支','金额','收/付款方式','交易状态','交易订单号','商家订单号','备注'];
+const formats = [
+  {source:'微信',fields:required,signature:required},
+  {source:'支付宝',extension:'csv',fields:alipayFields,signature:[...alipayFields,'对方账号']}
+];
 const clean = value => String(value ?? '').trim();
 const normalizeHeader = value => clean(value).normalize('NFKC').replace(/\s/g,'');
 
-function content(bytes, extension) {
+export function findStatementHeader(rows, extension) {
+  for (const [index,row] of rows.entries()) {
+    if (!row) continue;
+    const headers = row.map(cell => normalizeHeader(cell?.v));
+    const matches = formats.filter(({extension:only,signature}) =>
+      (!only || only === extension) && signature.every(key =>
+        headers.indexOf(key) !== -1 && headers.indexOf(key) === headers.lastIndexOf(key)));
+    if (matches.length !== 1) continue;
+    const {source,fields,signature} = matches[0];
+    return {index,source,columns:Object.fromEntries(required.map((key,i) => [key,headers.indexOf(fields[i])])),
+      accountColumn:headers.indexOf('对方账号'),fields:signature.map(key => headers.indexOf(key)).sort((a,b) => a-b)};
+  }
+  return null;
+}
+
+export function readStatementWorkbook(bytes, extension) {
   if (extension === 'xlsx') {
     if (bytes[0] !== 0x50 || bytes[1] !== 0x4b) return null;
     return read(bytes,{type:'array',dense:true,cellHTML:false,dateNF:'yyyy-mm-dd hh:mm:ss'});
@@ -28,30 +48,25 @@ function metadata(rows) {
 export async function readStatement(file) {
   const extension = /\.(xlsx|csv)$/i.exec(file?.name)?.[1].toLowerCase();
   if (!extension || typeof file.arrayBuffer !== 'function') return null;
-  const workbook = content(new Uint8Array(await file.arrayBuffer()),extension);
+  const workbook = readStatementWorkbook(new Uint8Array(await file.arrayBuffer()),extension);
   for (const name of workbook?.SheetNames ?? []) {
     const sheet = workbook.Sheets[name];
-    const rows = sheet.map(cells => cells.map(cell => utils.format_cell(cell)));
-    const index = rows.findIndex(row => {
-      const headers = row?.map(normalizeHeader) ?? [];
-      return required.every(key => headers.includes(key));
-    });
-    if (index === -1) continue;
-    const headers = rows[index].map(normalizeHeader);
-    const columns = required.map(key => headers.indexOf(key));
-    const records = rows.slice(index+1).map((row,offset) => {
-      const cells = sheet[index+1+offset];
-      return Object.fromEntries(required.map((key,i) => {
-        const cell = cells[columns[i]];
+    const header = findStatementHeader(sheet,extension);
+    if (!header) continue;
+    const {index,source,columns} = header;
+    const records = sheet.slice(index+1).filter(Boolean).map(cells => {
+      return Object.fromEntries(required.map(key => {
+        const cell = cells[columns[key]];
         if (cell?.t === 'n' && key === '金额(元)') return [key,String(cell.v)];
         if (cell?.t === 'n' && key === '交易时间') {
           const date1904 = Boolean(workbook.Workbook?.WBProps?.date1904);
           return [key,SSF.format('yyyy-mm-dd hh:mm:ss',cell.v,{date1904})];
         }
-        return [key,clean(row[columns[i]])];
+        return [key,clean(cell && utils.format_cell(cell))];
       }));
     });
-    return {...metadata(rows.slice(0,index)),records};
+    const preamble = sheet.slice(0,index).filter(Boolean).map(row => row.map(cell => cell?.v));
+    return {...metadata(preamble),source,records};
   }
   return null;
 }
