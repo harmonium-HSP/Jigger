@@ -27,6 +27,7 @@ test('coverage is the single source and declares category and match type', () =>
     assert.ok(categories.includes(entry.品类));
     assert.ok(['可单用词','须配对词'].includes(entry.类型));
     assert.ok(entry.分组);
+    if (entry.类型 === '可单用词') assert.match(entry.词,/游戏|Games/i);
     if (entry.类型 === '须配对词') assert.ok(entry.配对?.length > 0);
   }
   for (const short of ['腾讯','网易','心动','库洛','鹰角','莉莉丝']) {
@@ -34,11 +35,44 @@ test('coverage is the single source and declares category and match type', () =>
   }
 });
 
+for (const [交易对方,商品,词,配对,命中] of [
+  ['miHoYo Games','授权码销售','miHoYo Games',null,true],
+  ['米哈游','授权码销售','米哈游',null,false],
+  ['深圳市腾讯天游科技有限公司','点券','深圳市腾讯天游科技有限公司','点券',true],
+  ['迷你世界','迷你币','迷你世界','迷你币',true],
+  ['迷你世界','授权码销售','迷你世界',null,false],
+  ['合成商户','巨人网络游戏平台','巨人网络游戏平台',null,false],
+  ['合成商户','巨人网络游戏平台 游戏','巨人网络游戏平台','游戏',true],
+]) {
+  test(`${交易对方} / ${商品}: ${命中 ? '命中' : '未确认'}`, async () => {
+    const result = await analyzeFile(csv([headers,row({交易对方,商品,'金额(元)':'6'})]));
+    assert.equal(result.ok,true);
+    const words = 配对 ? [词,配对] : [词];
+    assert.deepEqual(result.groups.flatMap(g => g.rows.map(r => [g.name,r.对上的词])),
+      命中 ? [['游戏充值',words]] : []);
+    assert.deepEqual(result.unclear.map(r => [r.未确认,r.对上的词]),
+      命中 ? [] : [[true,words]]);
+    assert.deepEqual(result.total,命中 ? {count:1,amount:6} : {count:0,amount:0});
+  });
+}
+
+test('跨主体配对只使用所有主体名称之外的连续商品文字', async () => {
+  const company = '上海巨人统平网络科技有限公司';
+  const platform = '巨人网络游戏平台';
+  for (const 商品 of [platform, `点${platform}券`, `${platform} 点券`]) {
+    const result = await analyzeFile(csv([headers,row({交易对方:company,商品})]));
+    const paired = 商品.endsWith(' 点券');
+    assert.deepEqual(result.groups.flatMap(g => g.rows.map(r => r.对上的词)),
+      paired ? [[company,'点券',platform,'点券']] : [], 商品);
+    assert.deepEqual(result.unclear.map(r => r.对上的词), paired ? [] : [[company]], 商品);
+  }
+});
+
 test('matches full-width and half-width variants of a legal name', async () => {
   const result = await analyzeFile(csv([headers,row({交易对方:'易玩(上海)网络科技有限公司',商品:'内购礼包','金额(元)':'6'})]));
   const hit = result.groups[0].rows[0];
   assert.equal(hit.交易对方,'易玩(上海)网络科技有限公司');
-  assert.deepEqual(hit.对上的词,['易玩（上海）网络科技有限公司']);
+  assert.deepEqual(hit.对上的词,['易玩（上海）网络科技有限公司','内购']);
   assert.deepEqual(result.total,{count:1,amount:6});
 });
 
@@ -95,7 +129,7 @@ test('XLSX evidence preserves source fields, transfer scope, overlapping names a
   const {utils,write} = await import('../vendor/xlsx.mjs');
   const rows = [headers,
     row({交易类型:'转账',交易对方:'朋友',备注:'《4399 游 戏支付》',商户单号:'/',交易时间:'2026-01-02 11:00:00'}),
-    row({交易类型:'扫二维码付款',商品:'四三九九网络股份有限公司',当前状态:'已部分退款', '金额(元)':'￥1,234.50'}),
+    row({交易类型:'扫二维码付款',商品:'四三九九网络股份有限公司 游戏充值',当前状态:'已部分退款', '金额(元)':'￥1,234.50'}),
     row({交易对方:'4399游戏',当前状态:'已退还',支付方式:'银行卡'}),
     row({交易对方:'4399游戏',当前状态:'已退款','收/支':'收入'}),
     row({交易类型:'扫二维码付款',备注:'4399游戏'}), row({交易对方:'4399',商品:'游戏'}),
@@ -107,7 +141,7 @@ test('XLSX evidence preserves source fields, transfer scope, overlapping names a
   assert.equal(result.hasAccount,false);
   assert.deepEqual(result.groups[0].rows,[{交易时间:'2026-01-02 11:00:00',交易类型:'个人转账',交易对方:'朋友',商品:'饮料',金额:12.34,支付方式:'零钱',当前状态:'支付成功',交易单号:'000123456789012345678',商户单号:'',品类:'游戏充值',判断:'待核对',加重标记:[],对上的词:['4399游戏','4399游戏支付']}]);
   assert.deepEqual(result.total,{count:0,amount:0});
-  assert.deepEqual(result.refunds.map(r => [r.判断,r.金额,...r.对上的词]),[['已退款',1234.5,'四三九九网络股份有限公司'],['已退款',12.34,'4399游戏']]);
+  assert.deepEqual(result.refunds.map(r => [r.判断,r.金额,...r.对上的词]),[['已退款',1234.5,'四三九九网络股份有限公司','游戏'],['已退款',12.34,'4399游戏']]);
 });
 
 test('flags both neighbors at ten minutes, sorts by judgment then time, sums only high suspicion', async () => {
