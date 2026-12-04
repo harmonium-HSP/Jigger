@@ -149,3 +149,25 @@ test('只有明确支付或交易成功、已付款以及官方成功状态可�
     assert.equal(parseBili(line({6:status})).rows[0].category,'未计入',status);
   }
 });
+
+test('网页七行可连续复制，长单号、空字段、原文和去重均保持对齐', () => {
+  const id = '0000000000000000000000000000123456';
+  const one = [sample[0], id, ' 虚构商品 ', '¥6.50', '', '虚构渠道', '支付成功'];
+  const two = [sample[0], '', '虚构商品乙', '', '2 B币', '虚构渠道乙', ''];
+  for (const heading of [[], official.split('\t')]) {
+    const text = ['', ...heading, ...one, ...one, '', ...two].join('\r\n');
+    const result = parseBili(text, {includeOriginal:true});
+    assert.deepEqual(result.errors, []);
+    assert.deepEqual(result.rows.map(r => [r.order,r.coins,r.status]), [[id,'—','支付成功'],['','2','']]);
+    assert.deepEqual(result.rows.map(r => r.original.map(([,v]) => v)), [one,two]);
+    assert.equal(result.warnings.length, 1);
+  }
+});
+
+test('网页残段、空渠道和错序表头均报错', () => {
+  const record = sample.join('\n');
+  for (const bad of [sample.slice(0,6), sample.with(5,''), ['订单号','时间',...official.split('\t').slice(2)]]) {
+    assert.ok(parseBili([record,...bad].join('\n')).errors.length);
+  }
+  assert.match(parseBili(official.replaceAll('\t','\n')).errors.join(' '), /没有订单记录/);
+});

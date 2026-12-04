@@ -23,6 +23,15 @@ function exercise(mountReview) {
   const pick = id => { el(id).selectedIndex = 1; el(id).dispatchEvent(new Event('change')); };
   const a = '2024-02-29 08:15:03\t001\t直播礼物\t6.00元\t6 B币\t微信\t支付成功';
   const b = a.replace('001','002').replace('直播礼物','B币充值').replace('08:15','08:25');
+  const webA = a.replace('001','00000000000000000000001').split('\t');
+  draft([...webA, ...b.split('\t')].join('\n')); click('review-preview');
+  check(Array.from(el('review-table').querySelectorAll('tbody tr:first-child td'), cell => cell.textContent).join('\t') === webA.join('\t'), 'original seven-line fields');
+  check(el('bili-select').options.length === 1, 'draft is not committed');
+  click('review-confirm'); pick('bili-select');
+  check(el('bili-detail').textContent.includes(webA[1]), 'confirmed long order id');
+  draft(a+'\n'+webA.join('\n')); click('review-preview');
+  check(el('review-confirm').disabled, 'mixed formats block confirmation');
+  click('clear-bili');
   draft(a+'\n'+b); click('review-preview');
   check(el('review-table').querySelectorAll('tbody tr').length===2,'seven-column preview');
   check(!el('bili-select').value,'preview must not select');

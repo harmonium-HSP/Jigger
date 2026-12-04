@@ -89,18 +89,28 @@ export function parseBili(text, {includeOriginal = false} = {}) {
   const lines = text.replace(/^\uFEFF/, '').split(/\r\n?|\n/);
   const first = lines.findIndex(line => line.trim());
   const cells = line => line.split('\t').map(value => value.trim());
-  const header = cells(lines[first]).map(headerKey);
-  const hasHeader = !/^\s*"?\d{4}[-/]/.test(lines[first]) && header.filter(Boolean).length >= 2;
-  if (hasHeader && (header.length !== fields.length || !fields.every(key => header.includes(key)))) {
+  const vertical = !text.includes('\t');
+  const candidate = vertical ? lines.slice(first, first + fields.length) : lines[first].split('\t');
+  const header = candidate.map(headerKey);
+  const hasHeader = vertical ? Boolean(header[0]) : !/^\s*"?\d{4}[-/]/.test(lines[first]) && header.filter(Boolean).length >= 2;
+  const validHeader = fields.every((key, i) => vertical ? header[i] === key : header.includes(key));
+  if (hasHeader && (header.length !== fields.length || !validHeader)) {
     return { rows: [], errors: [`第 ${first+1} 行：表头缺失、重复或无法识别`], warnings };
   }
   const keys = hasHeader ? header : fields;
-  for (let i = first + Number(hasHeader); i < lines.length; i++) {
+  for (let i = first + (hasHeader ? (vertical ? fields.length : 1) : 0); i < lines.length; i++) {
     if (!lines[i].trim()) continue;
     const line = i + 1, timeIndex = keys.indexOf('time');
-    let original = lines[i].split('\t');
+    let original = vertical ? lines.slice(i, i + fields.length) : lines[i].split('\t');
+    if (vertical) {
+      if (original.length !== fields.length) {
+        errors.push(`第 ${line} 行：这笔网页订单不足七行，请检查缺失字段`);
+        break;
+      }
+      i += fields.length - 1;
+    }
     let values = original.map(value => value.trim());
-    if (values.length === timeIndex + 1 && /^"?\d{4}[-/]\d{1,2}[-/]\d{1,2}$/.test(values[timeIndex]) && /^\s*\d{2}:\d{2}(?::\d{2})?"?(?:\t|$)/.test(lines[i+1] ?? '')) {
+    if (!vertical && values.length === timeIndex + 1 && /^"?\d{4}[-/]\d{1,2}[-/]\d{1,2}$/.test(values[timeIndex]) && /^\s*\d{2}:\d{2}(?::\d{2})?"?(?:\t|$)/.test(lines[i+1] ?? '')) {
       original = (lines[i] + '\n' + lines[i+1]).split('\t');
       const [clock, ...rest] = cells(lines[++i]);
       values = [...values.slice(0,-1), `${values[timeIndex]} ${clock}`.replace(/^"(.*)"$/, '$1'), ...rest];
@@ -109,7 +119,7 @@ export function parseBili(text, {includeOriginal = false} = {}) {
     catch (error) { errors.push(`第 ${line} 行：${error.message}`); }
   }
   if (hasHeader && !records.length && !errors.length) errors.push('只有表头，没有订单记录');
-  const labels = hasHeader ? lines[first].split('\t') : defaultHeaders;
+  const labels = hasHeader ? candidate : defaultHeaders;
   const rows = reconcile(records, errors, warnings).map(({row, original}) => includeOriginal
     ? {...row, original: labels.map((label, i) => [label, original[i]])} : row);
   return { rows, errors, warnings };
