@@ -5,7 +5,7 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>家长支付对账 · Jigger</title>
-  <link rel="stylesheet" href="styles.css?v=5">
+  <link rel="stylesheet" href="styles.css?v=6">
   <script defer src="./app.bundle.js"></script>
 </head>
 <body>
@@ -77,6 +77,18 @@
       </div>
     </div>
     <div id="results"></div>
+    <section id="review" aria-labelledby="review-title">
+      <div class="section-heading"><span class="number">03</span><h2 id="review-title">站内账与现金账核对</h2></div>
+      <p>可以只看一份账。要查看 B 站站内消费，请自行打开<a href="https://pay.bilibili.com/pay-v2-web/bcoin_record" target="_blank" rel="noopener noreferrer">B 站官方记录页（新窗口）</a>，复制七列表格并粘贴到下方。这里不会代登录或读取剪贴板。</p>
+      <label for="review-text">B 站七列订单原文</label><textarea id="review-text" rows="4" spellcheck="false" autocomplete="off" placeholder="粘贴表格，可含表头。先预览，再确认使用。"></textarea>
+      <div class="review-actions"><button id="review-preview" type="button">预览站内账</button><button id="review-confirm" type="button" disabled>确认使用此预览</button><button id="review-cancel" type="button">取消本次粘贴</button></div>
+      <p id="review-status" role="status"></p><div class="table-scroll" tabindex="0" role="region" aria-label="七列原文预览，可横向滚动" id="review-table"></div>
+      <h3>分别手选记录</h3><p>两份账不自动配对或合计。站内「支付金额」是订单原文，不表示又发生一次现金扣款。</p>
+      <div class="review-ledgers">
+        <section><h4>现金账 · 人民币（元）</h4><label for="cash-select" id="cash-source">现金账支出</label><select id="cash-select"></select><dl id="cash-detail"></dl><button id="clear-cash" type="button">清除现金账</button></section>
+        <section><h4>B 站站内账 · 官方订单</h4><label for="bili-select">站内账记录</label><select id="bili-select"></select><dl id="bili-detail"></dl><button id="clear-bili" type="button">清除站内账</button></section>
+      </div><p id="review-hint" role="status"></p><button id="clear-all" type="button">清除两份账</button>
+    </section>
   </main>
   <footer><div><strong>Jigger</strong><span>SheetJS Community Edition · <a href="https://sheetjs.com/" rel="noopener noreferrer">https://sheetjs.com/</a> · Copyright (C) 2012-present SheetJS LLC · Apache License 2.0</span></div></footer>
 </body>
