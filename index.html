@@ -79,8 +79,8 @@
     <div id="results"></div>
     <section id="review" aria-labelledby="review-title">
       <div class="section-heading"><span class="number">03</span><h2 id="review-title">站内账与现金账核对</h2></div>
-      <p>可以只看一份账。要查看 B 站站内消费，请自行打开<a href="https://pay.bilibili.com/pay-v2-web/bcoin_record" target="_blank" rel="noopener noreferrer">B 站官方记录页（新窗口）</a>，复制七列表格并粘贴到下方。这里不会代登录或读取剪贴板。</p>
-      <label for="review-text">B 站七列订单原文</label><textarea id="review-text" rows="4" spellcheck="false" autocomplete="off" placeholder="粘贴表格，可含表头。先预览，再确认使用。"></textarea>
+      <p>可以只看一份账。请从<a href="https://pay.bilibili.com/pay-v2-web/bcoin_record" target="_blank" rel="noopener noreferrer">B 站官方记录页（新窗口）</a>复制订单，直接粘贴到下方，不用先粘到 Excel。这里不会代登录或读取剪贴板。</p>
+      <label for="review-text">B 站订单原文</label><textarea id="review-text" rows="4" spellcheck="false" autocomplete="off" placeholder="网页原文：每个字段一行，每笔七个字段。也可粘贴 Excel 中以制表符分隔的七列。"></textarea>
       <div class="review-actions"><button id="review-preview" type="button">预览站内账</button><button id="review-confirm" type="button" disabled>确认使用此预览</button><button id="review-cancel" type="button">取消本次粘贴</button></div>
       <p id="review-status" role="status"></p><div class="table-scroll" tabindex="0" role="region" aria-label="七列原文预览，可横向滚动" id="review-table"></div>
       <h3>分别手选记录</h3><p>两份账不自动配对或合计。站内「支付金额」是订单原文，不表示又发生一次现金扣款。</p>
