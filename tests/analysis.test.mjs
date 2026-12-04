@@ -4,10 +4,82 @@ import { analyzeFile } from '../analysis.mjs';
 import { coverage } from '../analysis/evidence.mjs';
 
 const headers = ['交易时间','交易类型','交易对方','商品','收/支','金额(元)','支付方式','当前状态','交易单号','商户单号','备注'];
-const categories = ['游戏充值','卡牌盲盒','直播打赏','二手交易'];
+const categories = ['游戏充值','卡牌盲盒','视频应用充值','二手交易'];
 const empty = '这份对账文件里没有发现疑似支出。规则没覆盖到的消费不会出现在清单里。';
 const row = (fields = {}) => headers.map(key => ({交易时间:'2026-01-02 12:00:00',交易类型:'商户消费',交易对方:'便利店',商品:'饮料','收/支':'支出','金额(元)':'12.34',支付方式:'零钱',当前状态:'支付成功',交易单号:'000123456789012345678',商户单号:'000002',备注:'/',...fields})[key]);
 const csv = (rows, name = '对账.csv') => new File(['\uFEFF',rows.map(r => r.map(v => `"${String(v).replaceAll('"','""')}"`).join(',')).join('\r\n')], name);
+
+test('现金手选保留未命中商户和原始支出字段，排除收入和不计收支', async () => {
+  const ordinary = row({商品:'无命中商户',交易类型:'转账',备注:'原样保留',商户单号:'/'});
+  const matched = row({商品:'4399游戏'});
+  const result = await analyzeFile(csv([headers,ordinary,row({'收/支':'收入'}),matched,row({'收/支':'不计收支'})]));
+  assert.deepEqual(result.cashRecords,[ordinary,matched].map(cells => Object.fromEntries(headers.map((key,i) => [key,cells[i]]))));
+  assert.deepEqual(result.groups.map(group => group.name),categories);
+});
+
+test('支付宝现金手选保留未命中的支出和原金额文本', async () => {
+  const fields = ['交易时间','交易分类','交易对方','对方账号','商品说明','收/支','金额','收/付款方式','交易状态','交易订单号','商家订单号','备注'];
+  const record = ['2026/11/6 22:39','日用','合成商户','','合成商品','支出','6.00','余额','交易成功','00001','00002','备注'];
+  const result = await analyzeFile(csv([fields,record]));
+  assert.equal(result.source,'支付宝');
+  assert.deepEqual(result.cashRecords.map(r => [r.商品,r['金额(元)'],r.交易单号]),[['合成商品','6.00','00001']]);
+});
+
+test('取消或失败保留旧现金账，清除后在途解析不能复活结果', async t => {
+  class Element {
+    children = [];
+    textContent = '';
+    append(...nodes) { this.children.push(...nodes); }
+    replaceChildren(...nodes) { this.children = nodes; }
+    addEventListener(type,listener) { this['on'+type] = listener; }
+    setAttribute() {}
+    focus() {}
+    scrollIntoView() {}
+  }
+  const elements = new Map();
+  const el = id => {
+    if (!elements.has(id)) elements.set(id,new Element());
+    return elements.get(id);
+  };
+  const document = {getElementById:el,createElement:()=>new Element(),createDocumentFragment:()=>new Element()};
+  for (const [key,value] of Object.entries({document,window:new Element(),Option:Element})) {
+    const previous = Object.getOwnPropertyDescriptor(globalThis,key);
+    Object.defineProperty(globalThis,key,{configurable:true,value});
+    t.after(() => previous ? Object.defineProperty(globalThis,key,previous) : Reflect.deleteProperty(globalThis,key));
+  }
+  await import('../app.mjs');
+  const input = el('file-input');
+  const select = (...files) => { input.files = files; input.onchange(); };
+  const tick = () => new Promise(resolve => setImmediate(resolve));
+  const source = csv([headers,row()]);
+  select(source); await tick();
+  assert.equal(el('cash-select').disabled,false);
+  assert.match(el('cash-source').textContent,/微信/);
+  const old = el('results').children;
+  assert.ok(old.length);
+  const choices = el('cash-select').children;
+  for (const files of [[],[new File(['invalid'],'bad.csv')],[source,source]]) {
+    select(...files); await tick();
+    assert.equal(el('results').children,old);
+    assert.equal(el('cash-select').children,choices);
+  }
+  const pending = Promise.withResolvers();
+  const zone = el('drop-zone');
+  const classes = new Set();
+  zone.classList = {add:name=>classes.add(name),remove:name=>classes.delete(name)};
+  zone.contains = () => false;
+  const event = {preventDefault(){},dataTransfer:{types:['Files'],files:[{name:'slow.csv',arrayBuffer:()=>pending.promise}]}};
+  zone.ondragover(event);
+  assert.equal(classes.has('dragging'),true);
+  zone.ondragleave(event);
+  assert.equal(classes.has('dragging'),false);
+  zone.ondrop(event);
+  assert.match(el('status').textContent,/正在/);
+  el('clear-cash').onclick(); pending.resolve(await source.arrayBuffer()); await tick();
+  assert.deepEqual(el('results').children,[]);
+  assert.equal(el('cash-select').disabled,true);
+  assert.doesNotMatch(el('status').textContent,/正在|分析完成/);
+});
 
 test('reads account metadata and keeps everyday expenses outside evidence', async () => {
   const examples = ['校园卡充值','腾讯视频','美团','闲鱼上的自行车','护肤品','4399','充值','腾讯'];

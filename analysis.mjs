@@ -3,7 +3,7 @@ import { readStatement } from './analysis/statement.mjs';
 import { markCategory, summarize, refundRows } from './analysis/grouping.mjs';
 import { coverage, evidence, InvalidAmount } from './analysis/evidence.mjs';
 
-const names = ['游戏充值','卡牌盲盒','直播打赏','二手交易'];
+const names = ['游戏充值','卡牌盲盒','视频应用充值','二手交易'];
 const maxFileMiB = 32;
 const unrecognized = '这不是一份可识别的个人对账文件。请使用「用于个人对账」导出的 XLSX 或 CSV。';
 const emptyMessage = '这份对账文件里没有发现疑似支出。规则没覆盖到的消费不会出现在清单里。';
@@ -33,5 +33,6 @@ export async function analyzeFile(file) {
   const groups = names.map(name => summarize(name,rows));
   const total = {count:groups.reduce((sum,g) => sum+g.count,0), amount:groups.reduce((sum,g) => sum+Math.round(g.amount*100),0)/100};
   const message = rows.length ? '' : unclear.length ? `没有确认的疑似支出；另有 ${unclear.length} 笔未确认。` : emptyMessage;
-  return {...base,ok:true,message,source,nickname,period,hasAccount,groups,refunds,total,unclear};
+  const cashRecords = statement.records.filter(row => row['收/支'] === '支出');
+  return {...base,ok:true,message,source,nickname,period,hasAccount,groups,refunds,total,unclear,cashRecords};
 }
