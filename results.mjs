@@ -93,6 +93,34 @@ function unclearSection(rows) {
   return section;
 }
 
+function platformGuide(groups) {
+  const section = node('section', undefined, 'platform-guide');
+  section.append(node('h2', '看到虚拟货币充值'));
+  section.append(node('p', '这些账单说明现金换成了平台虚拟货币，但看不出用途。可以按下面的步骤到平台查看；手机上也能打开。'));
+  for (const group of groups) {
+    section.append(node('h3', group.name));
+    section.append(node('p', `账单里写的是 ${group.currencyLabel}，不能说明用途。`, 'note'));
+    const rows = node('ul', undefined, 'platform-rows');
+    for (const row of group.rows) {
+      const amount = row['金额(元)'] === null || row['金额(元)'] === '' ? '—' : `${row['金额(元)']} 元`;
+      rows.append(node('li', `${row.交易时间} · ${row.交易对方} · ${row.商品} · ${amount}`));
+    }
+    section.append(rows);
+    const steps = node('ol', undefined, 'steps');
+    for (const step of group.steps) steps.append(node('li', step));
+    section.append(steps);
+    if (group.url) {
+      const link = node('a', `打开 ${group.name}交易记录页`);
+      link.href = group.url;
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      section.append(link);
+    }
+  }
+  section.append(node('p', '这一步不影响证据清单；无法登录时可以跳过。', 'note'));
+  return section;
+}
+
 export function renderResult(root, result) {
   const account = node('section',undefined,'account');
   account.append(node('h2','在查账户'),node('p',`账单来源：${result.source}`));
@@ -102,7 +130,9 @@ export function renderResult(root, result) {
   totals.append(node('h2','高度疑似汇总'),node('strong',`${result.total.count} 笔 · ${money(result.total.amount)} 元`),node('p','待核对和已退款不计入汇总。疑似支出不表示未经同意。'));
   const unclear = result.unclear ?? [];
   if (unclear.length) totals.append(node('p',`另有 ${unclear.length} 笔未确认，不计入汇总。`));
+  const platformGuides = result.platformRecharges ?? [];
   const rows = [...result.groups.flatMap(g => g.rows),...result.refunds];
-  root.replaceChildren(account,totals,...(unclear.length ? [unclearSection(unclear)] : []),
+  root.replaceChildren(account,totals,...(platformGuides.length ? [platformGuide(platformGuides)] : []),
+    ...(unclear.length ? [unclearSection(unclear)] : []),
     node('h2','证据清单'),rows.length ? exportActions(rows) : node('p',result.message,'empty'),...result.groups.map(g => groupSection(g)),groupSection({name:'已退款',rows:result.refunds},true));
 }

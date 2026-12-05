@@ -25,13 +25,16 @@ test('支付宝现金手选保留未命中的支出和原金额文本', async ()
   assert.deepEqual(result.cashRecords.map(r => [r.商品,r['金额(元)'],r.交易单号]),[['合成商品','6.00','00001']]);
 });
 
-test('取消或失败保留旧现金账，清除后在途解析不能复活结果', async t => {
+test('取消或失败保留旧结果，在途解析不能复活结果', async t => {
   class Element {
     children = [];
     textContent = '';
     append(...nodes) { this.children.push(...nodes); }
     replaceChildren(...nodes) { this.children = nodes; }
     addEventListener(type,listener) { this['on'+type] = listener; }
+    createTHead() { return new Element(); }
+    createTBody() { return new Element(); }
+    insertRow() { return new Element(); }
     setAttribute() {}
     focus() {}
     scrollIntoView() {}
@@ -53,15 +56,12 @@ test('取消或失败保留旧现金账，清除后在途解析不能复活结�
   const tick = () => new Promise(resolve => setImmediate(resolve));
   const source = csv([headers,row()]);
   select(source); await tick();
-  assert.equal(el('cash-select').disabled,false);
-  assert.match(el('cash-source').textContent,/微信/);
+  assert.match(el('status').textContent,/分析完成/);
   const old = el('results').children;
   assert.ok(old.length);
-  const choices = el('cash-select').children;
   for (const files of [[],[new File(['invalid'],'bad.csv')],[source,source]]) {
     select(...files); await tick();
     assert.equal(el('results').children,old);
-    assert.equal(el('cash-select').children,choices);
   }
   const pending = Promise.withResolvers();
   const zone = el('drop-zone');
@@ -75,10 +75,25 @@ test('取消或失败保留旧现金账，清除后在途解析不能复活结�
   assert.equal(classes.has('dragging'),false);
   zone.ondrop(event);
   assert.match(el('status').textContent,/正在/);
-  el('clear-cash').onclick(); pending.resolve(await source.arrayBuffer()); await tick();
-  assert.deepEqual(el('results').children,[]);
-  assert.equal(el('cash-select').disabled,true);
-  assert.doesNotMatch(el('status').textContent,/正在|分析完成/);
+  const fresh = csv([headers,row({商品:'4399游戏'})]);
+  select(fresh); await tick();
+  const freshResults = el('results').children;
+  pending.resolve(await source.arrayBuffer()); await tick();
+  assert.equal(el('results').children,freshResults);
+  assert.doesNotMatch(el('status').textContent,/正在/);
+});
+
+test('B站虚拟货币充值触发用途指引，不进入证据清单', async () => {
+  const result = await analyzeFile(csv([headers,row({交易对方:'上海宽娱数码科技有限公司',商品:'[哔哩哔哩直播]电池（bili_000购买）','金额(元)':'6'})]));
+  assert.equal(result.ok,true);
+  assert.equal(result.platformRecharges.length,1);
+  assert.equal(result.platformRecharges[0].name,'B站');
+  assert.equal(result.platformRecharges[0].rows.length,1);
+  assert.deepEqual(result.groups.flatMap(g => g.rows),[]);
+  assert.deepEqual(result.total,{count:0,amount:0});
+  assert.equal(result.message,empty);
+  const direct = await analyzeFile(csv([headers,row({交易对方:'上海宽娱数码科技有限公司',商品:'个性装扮'})]));
+  assert.deepEqual(direct.platformRecharges,[]);
 });
 
 test('reads account metadata and keeps everyday expenses outside evidence', async () => {
@@ -367,4 +382,46 @@ test('rejects unsupported or unrecognizable files without evidence', async () =>
     assert.deepEqual(result.refunds,[]);
     assert.deepEqual(result.groups,categories.map(name => ({name,count:0,amount:0,rows:[]})));
   }
+});
+
+test('脱敏覆盖商品说明和备注括号里 5 位以上的数字', async () => {
+  const {anonymizeStatementInMemory} = await import('../mask-app.mjs');
+  const {utils,write,read} = await import('../vendor/xlsx.mjs');
+  const rows = [['微信昵称：[合成姓名]'],headers,
+    row({'交易对方':'哔哩哔哩弹幕网','商品':'哔哩哔哩B币充值(为1309209453购买)','备注':'订单(2026)已支付，编号(12345)，数量(12)'})];
+  const source = csv(rows);
+  const {outputBuffer:wechatCsv} = anonymizeStatementInMemory(await source.arrayBuffer(), false);
+  const csvText = new TextDecoder().decode(wechatCsv);
+  assert.equal(csvText.includes('1309209453'),false);
+  assert.ok(csvText.includes('(为**********购买)'));
+  assert.ok(csvText.includes('订单(2026)已支付'));
+  assert.ok(csvText.includes('编号(*****)'));
+  assert.ok(csvText.includes('数量(12)'));
+  assert.ok(csvText.includes('哔哩哔哩弹幕网'));
+  const wb = utils.book_new();
+  utils.book_append_sheet(wb,utils.aoa_to_sheet(rows),'账单');
+  const {outputBuffer:xlsx} = anonymizeStatementInMemory(write(wb,{type:'array',bookType:'xlsx'}), true);
+  const out = read(xlsx,{type:'array'});
+  const cells = utils.sheet_to_json(out.Sheets[out.SheetNames[0]],{header:1,raw:false,defval:''});
+  const record = cells.find(line => line.includes('哔哩哔哩弹幕网'));
+  assert.ok(record);
+  const recordText = record.join('\n');
+  assert.equal(recordText.includes('1309209453'),false);
+  assert.ok(recordText.includes('哔哩哔哩B币充值(为**********购买)'));
+  assert.ok(recordText.includes('订单(2026)已支付'));
+  assert.ok(recordText.includes('编号(*****)'));
+  assert.ok(recordText.includes('数量(12)'));
+});
+
+test('支付宝商品说明和备注括号里 5 位以上的数字也会打码', async () => {
+  const {anonymizeStatementInMemory} = await import('../mask-app.mjs');
+  const fields = ['交易时间','交易分类','交易对方','对方账号','商品说明','收/支','金额','收/付款方式','交易状态','交易订单号','商家订单号','备注'];
+  const expense = ['2026/11/6 22:39','数码娱乐','哔哩哔哩弹幕网','','哔哩哔哩B币充值(为1309209453购买)','支出','6','余额','交易成功','000123456789012345678','000002','备注(2026)，编号(12345)，数量(12)'];
+  const {outputBuffer} = anonymizeStatementInMemory(await csv([fields,expense],'支付宝账单.csv').arrayBuffer(), false);
+  const text = new TextDecoder().decode(outputBuffer);
+  assert.equal(text.includes('1309209453'),false);
+  assert.ok(text.includes('(为**********购买)'));
+  assert.ok(text.includes('备注(2026)'));
+  assert.ok(text.includes('编号(*****)'));
+  assert.ok(text.includes('数量(12)'));
 });

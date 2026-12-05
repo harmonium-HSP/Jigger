@@ -1,7 +1,6 @@
 import { analyzeFile } from './analysis.mjs';
 import { coverage } from './analysis/evidence.mjs';
 import { renderResult } from './results.mjs';
-import { mountReview } from './review-ui.mjs';
 
 const byId = id => document.getElementById(id);
 const input = byId('file-input');
@@ -11,13 +10,6 @@ const results = byId('results');
 const status = byId('status');
 const coverageList = byId('coverage-list');
 let latest = 0;
-
-const {setCash} = mountReview(() => {
-  latest++;
-  input.value = '';
-  results.replaceChildren();
-  status.textContent = '';
-});
 
 // 名单按品类分组，组内再按厂商收起；短集团名只做分组标题，不参与匹配。
 function renderCoverage(entries) {
@@ -72,7 +64,6 @@ async function selectFiles(files) {
     guide.open = false;
     renderCoverage(result.coverage);
     renderResult(results,result);
-    setCash(result.source,result.cashRecords);
     status.textContent = result.message ? '分析完成，没有筛出疑似支出。' : '分析完成，已生成本次证据清单。';
     results.tabIndex = -1;
     results.focus();

@@ -31,7 +31,9 @@ function anonymizeText(text) {
     .replace(/(微信昵称\s*[:：]\s*\[)([^\]\n]+)(\])/g, '$1用户***$3')
     .replace(/(微信号\s*[:：]\s*\[)([^\]\n]+)(\])/g, '$1wxid_******$3')
     .replace(/(姓名\s*[:：]\s*\[)([^\]\n]+)(\])/g, '$1某**$3')
-    .replace(/(\d{6})\d{8,11}(\d{3}[\dXx])/g, '$1********$2');
+    .replace(/(\d{6})\d{8,11}(\d{3}[\dXx])/g, '$1********$2')
+    // 括号里 5 位以上的数字常见于账号、订单或联系方式，统一打码。
+    .replace(/[（(][^（）()\n]*[）)]/g, group => group.replace(/\d{5,}/g, digits => '*'.repeat(digits.length)));
 }
 
 const csvBytes = text => new TextEncoder().encode(`\uFEFF${text}`);
@@ -54,7 +56,11 @@ function maskAlipay(sheet, {index,columns,accountColumn,fields}, stats, replaceO
     const overrides = new Map([[accountColumn,''],[columns.支付方式,!payment || payment === '/' ? payment :
       /银行卡|储蓄卡|信用卡/.test(payment) ? '银行卡' : /^(?:账户)?余额(?:宝)?$|^花呗$/.test(payment) ? payment : '已隐藏']]);
     if (/转账|红包/.test(value(row,columns.交易类型))) overrides.set(columns.交易对方,'已隐藏');
-    const masked = col => safe(overrides.get(col) ?? value(row,col));
+    const masked = col => {
+      if (overrides.has(col)) return safe(overrides.get(col));
+      if (col === columns.商品 || col === columns.备注) return safe(anonymizeText(value(row,col)));
+      return safe(value(row,col));
+    };
     if (stats.sampleRows.length < 5) stats.sampleRows.push({time:masked(columns.交易时间),target:masked(columns.交易对方),
       item:masked(columns.商品),amount:masked(columns['金额(元)']),maskedTx:masked(columns.交易单号)});
     output.push(fields.map(masked));
@@ -129,11 +135,11 @@ export function anonymizeStatementInMemory(arrayBuffer, isXlsx) {
         if (row[targetCol].w) row[targetCol].w = row[targetCol].v;
       }
 
-      // 备注脱敏
-      if (noteCol !== undefined && row[noteCol]?.v) {
-        const note = String(row[noteCol].v);
-        row[noteCol].v = anonymizeText(note);
-        if (row[noteCol].w) row[noteCol].w = row[noteCol].v;
+      // 备注和商品说明里的账号、联系方式等文字脱敏
+      for (const col of [noteCol,itemCol]) {
+        if (col === undefined || !row[col]?.v) continue;
+        row[col].v = anonymizeText(String(row[col].v));
+        if (row[col].w) row[col].w = row[col].v;
       }
 
       // 收集脱敏后的前 5 条作为预览样例
