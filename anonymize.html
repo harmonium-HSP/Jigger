@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>支付账单脱敏 · Jigger</title>
   <link rel="stylesheet" href="styles.css?v=5">
-  <script defer src="./mask-app.bundle.js"></script>
+  <script defer src="./mask-app.bundle.js?v=8"></script>
 </head>
 <body class="mask-page">
   <a class="skip" href="#import">跳到文件选择</a>
@@ -83,10 +83,10 @@
         <dl>
           <div><dt>1.&nbsp;账单身份信息打码</dt><dd>微信：按规则处理账单头部的昵称、微信号和姓名。支付宝：移除表头前的说明，清空对方账号，隐藏付款方式中的卡号尾数等信息。</dd></div>
           <div><dt>2.&nbsp;替换交易单号和商户单号</dt><dd>同一份账单内，同列相同单号换成相同编号，不同单号换成不同编号。替代编号仅用于核对这份副本，不能用来查询原交易。</dd></div>
-          <div><dt>3.&nbsp;转账和红包对方名称打码</dt><dd>按规则处理转账与红包的对方名称。</dd></div>
-          <div><dt>4.&nbsp;对账所需字段保留</dt><dd>保留交易时间、金额、商品说明和一般商户名称，方便继续核对。</dd></div>
+          <div><dt>3.&nbsp;转账和红包对方名称打码</dt><dd>按规则处理转账与红包的对方名称；备注和商品说明括号里 5 位以上的数字打码。</dd></div>
+          <div><dt>4.&nbsp;对账所需字段保留</dt><dd>保留交易时间、金额、一般商户名称，以及商品说明里的文字；括号内 5 位以上的数字会打码。</dd></div>
         </dl>
-        <p class="note"><strong>分享前请复核。</strong>备注、商品说明和精确交易时间仍可能透露个人信息。只处理自己或经授权的账单，不要直接公开副本。</p>
+        <p class="note"><strong>分享前请复核。</strong>商品说明里的其他文字、备注和精确交易时间仍可能透露个人信息。只处理自己或经授权的账单，不要直接公开副本。</p>
       </aside>
     </div>
   </main>
